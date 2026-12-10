@@ -224,6 +224,70 @@
     #main-content .chart-entradas { background: var(--chart-blue); }
     #main-content .chart-saidas { background: var(--chart-gold); }
     #main-content .chart-prontos { background: var(--chart-green); }
+    .vehicle-plate {
+      display: inline-grid;
+      width: 6.85rem;
+      overflow: hidden;
+      flex: none;
+      vertical-align: middle;
+      box-sizing: border-box;
+      border: 1px solid #8b99a9;
+      border-radius: .38rem;
+      background: #fff;
+      color: #111827;
+      box-shadow: 0 1px 3px #02061725;
+    }
+    .vehicle-plate-top {
+      position: relative;
+      padding: .12rem .25rem;
+      background: #073784;
+      color: #fff;
+      font: 700 .52rem/1.25 system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-align: center;
+    }
+    .vehicle-plate-flag {
+      position: absolute;
+      inset: 50% .22rem auto auto;
+      width: .69rem;
+      height: .45rem;
+      transform: translateY(-50%);
+      border-radius: .1rem;
+      background: #09713c;
+    }
+    .vehicle-plate-flag::before, .vehicle-plate-flag::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+    }
+    .vehicle-plate-flag::before {
+      width: .39rem;
+      height: .39rem;
+      background: #f9d34a;
+      transform: translate(-50%, -50%) rotate(45deg) scale(.74);
+    }
+    .vehicle-plate-flag::after {
+      width: .19rem;
+      height: .19rem;
+      border-radius: 50%;
+      background: #06458c;
+      transform: translate(-50%, -50%);
+    }
+    .vehicle-plate-number {
+      padding: .22rem .28rem;
+      font: 800 .95rem/1.18 ui-monospace, Consolas, monospace;
+      letter-spacing: .065em;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    :is(#app-shell, #modal-backdrop, #login-screen) .vehicle-plate-input {
+      border-top: 4px solid #073784;
+      background-color: #fff;
+      color: #111827;
+      font-weight: 800;
+      letter-spacing: .08em;
+    }
     #main-content :is(div, section)[class~="bg-gradient-to-br"][class~="from-[#0066FF]"][class~="text-white"],
     #main-content :is(div, section)[class~="bg-gradient-to-r"][class~="from-[#0066FF]"][class~="text-white"] {
       background: var(--hero-gradient);
@@ -632,6 +696,81 @@
     const fmtBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const onlyDigits = (s) => String(s || '').replace(/\D/g, '');
     const normPlaca = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const textoPlaca = placa => normPlaca(placa) || 'Sem placa';
+    const placaMercosul = (placa, buscaPatio = false) => `
+      <span class="vehicle-plate">
+        <span class="vehicle-plate-top" aria-hidden="true">BRASIL<span class="vehicle-plate-flag"></span></span>
+        <span class="vehicle-plate-number"${buscaPatio ? ' data-patio-plate' : ''}>${textoPlaca(placa)}</span>
+      </span>`;
+    const podeCadastrarCliente = () => ['admin', 'lavador'].includes(state.session?.role);
+    const chaveCadastro = (empresaId, chave) => encodeURIComponent(JSON.stringify([empresaId, chave])).replaceAll("'", '%27');
+    const errosCadastro = [
+      'Já existe um cliente com este celular.', 'Esta placa já está cadastrada.',
+      'Cliente indisponível.', 'Informe nome e celular válidos.', 'Informe a placa e o modelo do veículo.'
+    ];
+
+    function cadastroVeiculo(empresaId, placa) {
+      return doc(db, 'veiculos', 'placa-' + chaveCadastro(empresaId, placa));
+    }
+
+    async function registrarCliente(dados, { id = '', veiculo = null, reutilizar = false } = {}) {
+      const eid = dados.empresaId;
+      const celular = onlyDigits(dados.whatsapp);
+      if (!dados.nome || celular.length < 4) throw new Error('Informe nome e celular válidos.');
+      const encontrado = state.clientes.find(c => c.empresaId === eid && c.id !== id && onlyDigits(c.whatsapp) === celular);
+      if (encontrado) {
+        if (reutilizar) return encontrado.id;
+        throw new Error('Já existe um cliente com este celular.');
+      }
+      if (veiculo && state.veiculos.some(v => v.empresaId === eid && normPlaca(v.placa) === veiculo.placa)) {
+        throw new Error('Esta placa já está cadastrada.');
+      }
+      const contatoRef = doc(db, 'cadastros_clientes', chaveCadastro(eid, celular));
+      const clienteRef = id ? doc(db, 'clientes', id) : doc(collection(db, 'clientes'));
+      const veiculoRef = veiculo ? cadastroVeiculo(eid, veiculo.placa) : null;
+      return runTransaction(db, async transaction => {
+        const contato = (await transaction.get(contatoRef)).data();
+        if (contato?.clienteId && contato.clienteId !== id) {
+          const cadastrado = (await transaction.get(doc(db, 'clientes', contato.clienteId))).data();
+          if (cadastrado?.empresaId === eid && onlyDigits(cadastrado.whatsapp) === celular) {
+            if (reutilizar) return contato.clienteId;
+            throw new Error('Já existe um cliente com este celular.');
+          }
+        }
+        if (id && (await transaction.get(clienteRef)).data()?.empresaId !== eid) throw new Error('Cliente indisponível.');
+        if (veiculoRef && (await transaction.get(veiculoRef)).exists()) throw new Error('Esta placa já está cadastrada.');
+        const criadoEm = new Date().toISOString();
+        if (id) transaction.update(clienteRef, dados);
+        else transaction.set(clienteRef, { ...dados, criadoEm });
+        transaction.set(contatoRef, { empresaId: eid, clienteId: clienteRef.id });
+        if (veiculoRef) transaction.set(veiculoRef, { ...veiculo, empresaId: eid, clienteId: clienteRef.id, criadoEm });
+        return clienteRef.id;
+      });
+    }
+
+    async function registrarVeiculo(dados, reutilizar = false) {
+      const { empresaId, clienteId, placa, modelo } = dados;
+      if (!placa || !modelo) throw new Error('Informe a placa e o modelo do veículo.');
+      const conhecido = state.veiculos.find(v => v.empresaId === empresaId && normPlaca(v.placa) === placa);
+      if (conhecido) {
+        if (reutilizar && conhecido.clienteId === clienteId) return conhecido.id;
+        throw new Error('Esta placa já está cadastrada.');
+      }
+      const veiculoRef = cadastroVeiculo(empresaId, placa);
+      return runTransaction(db, async transaction => {
+        const [cliente, veiculo] = await Promise.all([
+          transaction.get(doc(db, 'clientes', clienteId)), transaction.get(veiculoRef)
+        ]);
+        if (cliente.data()?.empresaId !== empresaId) throw new Error('Cliente indisponível.');
+        if (veiculo.exists()) {
+          const salvo = veiculo.data();
+          if (reutilizar && salvo.empresaId === empresaId && salvo.clienteId === clienteId) return veiculoRef.id;
+          throw new Error('Esta placa já está cadastrada.');
+        }
+        transaction.set(veiculoRef, { ...dados, criadoEm: new Date().toISOString() });
+        return veiculoRef.id;
+      });
+    }
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
@@ -1034,6 +1173,7 @@
         return [
           { id: 'patio', label: 'Pátio', icon: 'fa-car-side' },
           { id: 'agenda', label: 'Agenda', icon: 'fa-calendar-days' },
+          { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
           { id: 'comissoes', label: 'Comissões', icon: 'fa-hand-holding-dollar' }
         ];
       }
@@ -1092,6 +1232,7 @@
           main.innerHTML = renderAgenda();
           break;
         case 'clientes':
+          if (!podeCadastrarCliente()) break;
           titleEl.textContent = 'Clientes & Veículos';
           subEl.textContent = `${state.clientes.length} clientes • ${state.veiculos.length} veículos`;
           main.innerHTML = renderClientes();
@@ -1353,7 +1494,7 @@
             <article class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 class="font-bold">${escapeHtml(o.placa)} · ${escapeHtml(o.modelo)}</h3>
+                  <h3 class="font-bold">${placaMercosul(o.placa)} <span>${escapeHtml(o.modelo)}</span></h3>
                   <p class="text-sm text-slate-500 dark:text-slate-400">${escapeHtml(o.clienteNome)} · Validade ${escapeHtml(fmtDateOnlyBR(o.validade))}</p>
                 </div>
                 <span class="rounded-lg bg-blue-100 px-2 py-1 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">${statusOrcamento[o.status] || ''}</span>
@@ -1806,7 +1947,7 @@
               <button type="button" class="${commerceAction}" onclick="app.openVinculoConvenio()">Vincular veículo</button>
             </div>
             ${vehicles.map(v => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
-              <span><strong>${escapeHtml(v.placa)}</strong> · ${escapeHtml(v.modelo)}</span>
+              <span>${placaMercosul(v.placa)} <strong>${escapeHtml(v.modelo)}</strong></span>
               <button type="button" class="px-2 py-1 font-semibold text-blue-600 dark:text-blue-300" data-id="${escapeHtml(v.id)}" onclick="app.desvincularConvenio(this)">Desvincular</button>
             </div>`).join('') || '<p class="text-sm text-slate-500">Nenhum veículo vinculado.</p>'}
           </section>
@@ -1822,7 +1963,7 @@
             </div>
             ${ordens.map(os => `
               <article class="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
-                <div><strong>${escapeHtml(os.placa)} · OS #${escapeHtml(os.numeroOs)}</strong>
+                <div>${placaMercosul(os.placa)} <strong>OS #${escapeHtml(os.numeroOs)}</strong>
                   <p class="text-slate-500">${escapeHtml((os.itens || []).map(i => i.nome).join(', '))}</p>
                   <p class="text-xs text-slate-500">${fmtDate(os.dataConclusao || os.dataEntrada)}</p>
                 </div>
@@ -1964,7 +2105,7 @@
                       <div class="min-w-0">
                         <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">OS #${os.numeroOs}</span>
                         <h3 class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-bold">
-                          <span data-patio-plate class="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xl font-extrabold tracking-wide text-slate-950 dark:bg-slate-800 dark:text-white">${os.placa}</span>
+                          ${placaMercosul(os.placa, true)}
                           <span class="break-words">${os.modelo}</span>
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span data-patio-customer>${os.clienteNome}</span> • ${os.cor || 'Cor N/I'} • Porte ${os.porte}</p>
@@ -2065,7 +2206,7 @@
                       </span>
                       ${ag.origem === 'cliente' ? `<span class="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-400 text-[10px] font-bold">Via App Cliente</span>` : ''}
                     </div>
-                    <h4 class="font-extrabold text-sm mt-2">${ag.clienteNome} — <span class="font-mono">${ag.placa}</span> (${ag.modelo})</h4>
+                    <h4 class="font-extrabold text-sm mt-2">${ag.clienteNome} — ${placaMercosul(ag.placa)} (${ag.modelo})</h4>
                     <p class="text-xs text-slate-500 mt-0.5">${ag.servicoNome} ${ag.observacoes ? '• ' + ag.observacoes : ''}</p>
                   </div>
                 </div>
@@ -2089,10 +2230,12 @@
     // -------------------------------------------------------------------------
     function renderClientes() {
       const q = (state.searchClientes || '').toLowerCase();
+      const isAdmin = state.session?.role === 'admin';
+      const placaBusca = normPlaca(q);
       const filtrados = state.clientes.filter(c => {
         const veics = state.veiculos.filter(v => v.clienteId === c.id);
         const matchCliente = (c.nome || '').toLowerCase().includes(q) || (c.whatsapp || '').includes(q);
-        const matchVeic = veics.some(v => (v.placa || '').toLowerCase().includes(q) || (v.modelo || '').toLowerCase().includes(q));
+        const matchVeic = veics.some(v => (placaBusca && normPlaca(v.placa).includes(placaBusca)) || (v.modelo || '').toLowerCase().includes(q));
         return matchCliente || matchVeic;
       });
 
@@ -2100,7 +2243,7 @@
         <div class="flex flex-col sm:flex-row gap-3 justify-between">
           <div class="relative flex-1">
             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
-            <input type="text" value="${state.searchClientes}" oninput="app.setSearchClientes(this.value)" placeholder="Buscar por nome, celular ou placa..."
+            <input id="clientes-busca" type="text" value="${escapeHtml(state.searchClientes)}" oninput="app.setSearchClientes(this.value)" placeholder="Buscar por nome, celular ou placa..."
               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
           </div>
           <button onclick="app.openClienteModal()" class="px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold flex items-center justify-center gap-2">
@@ -2120,20 +2263,20 @@
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <h3 class="font-extrabold text-base">${c.nome}</h3>
+                      <h3 class="font-extrabold text-base">${escapeHtml(c.nome)}</h3>
                       <p class="text-xs text-slate-500 dark:text-slate-400">
-                        <i class="fa-brands fa-whatsapp text-emerald-500 mr-1"></i>${c.whatsapp || 'Sem telefone'}
-                        <span class="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]">Senha App: ${c.pinCliente || '----'}</span>
+                        <i class="fa-brands fa-whatsapp text-emerald-500 mr-1"></i>${escapeHtml(c.whatsapp || 'Sem telefone')}
+                        ${isAdmin ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]">Senha App: ${escapeHtml(c.pinCliente || '----')}</span>` : ''}
                       </p>
                     </div>
-                    <div class="flex gap-1.5">
+                    ${isAdmin ? `<div class="flex gap-1.5">
                       <button onclick="app.openClienteModal('${c.id}')" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-[#0066FF]" title="Editar Cliente">
                         <i class="fa-solid fa-pen text-xs"></i>
                       </button>
                       <button onclick="app.deleteCliente('${c.id}')" class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20" title="Excluir Cliente">
                         <i class="fa-solid fa-trash text-xs"></i>
                       </button>
-                    </div>
+                    </div>` : ''}
                   </div>
 
                   <div class="space-y-1.5">
@@ -2146,15 +2289,15 @@
                     ${veics.length === 0 ? `<p class="text-xs text-slate-400 italic">Nenhum veículo cadastrado.</p>` : veics.map(v => `
                       <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                         <div class="flex items-center gap-2.5">
-                          <span class="px-2 py-0.5 rounded bg-[#02102E] text-white dark:bg-slate-200 dark:text-[#02102E] font-mono text-xs font-bold">${v.placa}</span>
+                          ${placaMercosul(v.placa)}
                           <div>
-                            <p class="text-xs font-bold">${v.modelo}</p>
-                            <p class="text-[10px] text-slate-500">${v.cor || '-'} • Porte ${v.porte}</p>
+                            <p class="break-words text-xs font-bold">${escapeHtml(v.modelo)}</p>
+                            <p class="text-[10px] text-slate-500">${escapeHtml(v.cor || '-')} • Porte ${escapeHtml(v.porte)}</p>
                           </div>
                         </div>
                         <div class="flex gap-1">
                           <button onclick="app.openNovaOsModal('${v.id}')" class="px-2.5 py-1 rounded-lg bg-[#0066FF] text-white text-[11px] font-bold" title="Abrir OS">OS</button>
-                          <button onclick="app.deleteVeiculo('${v.id}')" class="w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-500/10"><i class="fa-solid fa-xmark text-xs"></i></button>
+                          ${isAdmin ? `<button onclick="app.deleteVeiculo('${v.id}')" class="w-7 h-7 rounded-lg text-rose-500 hover:bg-rose-500/10"><i class="fa-solid fa-xmark text-xs"></i></button>` : ''}
                         </div>
                       </div>
                     `).join('')}
@@ -2273,7 +2416,7 @@
     function titulosFinanceiros() {
       const avulsos = state.financeiro.filter(f => ['conta_pagar', 'conta_receber'].includes(f.tipo));
       const convenios = state.ordens.filter(os => ['pendente', 'recebido'].includes(os.faturamentoConvenio)).map(os => ({
-        id: os.id, origem: 'convenio', tipo: 'conta_receber', descricao: `Convênio · OS #${os.numeroOs} · ${os.placa}`,
+        id: os.id, osId: os.id, origem: 'convenio', tipo: 'conta_receber', descricao: `Convênio · OS #${os.numeroOs} · ${textoPlaca(os.placa)}`,
         valor: os.valorTotal, vencimento: os.vencimentoConvenio || getLocalDateISO(new Date(os.dataConclusao)),
         status: os.faturamentoConvenio === 'pendente' ? 'aberta' : 'paga',
         dataBaixa: os.recebidoEm ? getLocalDateISO(new Date(os.recebidoEm)) : '', planoContaId: os.planoContaId
@@ -2297,11 +2440,22 @@
       return !periodo || Boolean(dia && dia >= periodo.inicio && dia <= periodo.fim);
     }
 
+    function descricaoFinanceira(item, placas) {
+      const descricao = String(item.descricao || '');
+      const placa = String(placas.get(item.osId) || '');
+      if (!placa) return escapeHtml(descricao);
+      const chave = [placa, textoPlaca(placa)].find(valor => descricao.toUpperCase().includes(valor.toUpperCase()));
+      if (!chave) return escapeHtml(descricao);
+      const posicao = descricao.toUpperCase().indexOf(chave.toUpperCase());
+      return escapeHtml(descricao.slice(0, posicao)) + placaMercosul(placa) + escapeHtml(descricao.slice(posicao + chave.length));
+    }
+
     function renderGestaoFinanceira() {
       const periodo = periodoFinanceiro();
       const selecao = state.financeiroPeriodo;
       const mes = selecao.mes || getLocalDateISO().slice(0, 7);
       const titulos = titulosFinanceiros();
+      const placas = new Map(state.ordens.map(os => [os.id, os.placa]));
       const previsto = titulos.filter(item => dataNoPeriodo(item.vencimento, periodo));
       const realizado = movimentosCaixa(periodo);
       const visiveis = titulos.filter(item => dataNoPeriodo(item.vencimento, periodo)
@@ -2354,7 +2508,7 @@
           <div class="flex flex-wrap justify-between gap-2"><h2 class="font-extrabold">${titulo}</h2>
             <p class="text-sm font-bold">${fmtBRL(total(abertas, tipo))} em aberto</p></div>
           ${lista.map(item => `<article class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
-            <div><p class="font-bold">${escapeHtml(item.descricao)} · ${fmtBRL(item.valor)}</p>
+            <div><p class="font-bold">${descricaoFinanceira(item, placas)} · ${fmtBRL(item.valor)}</p>
               <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(rotuloPlano(item.planoContaId))} · Vencimento ${escapeHtml(fmtDateOnlyBR(item.vencimento))}</p>
               <p class="text-xs ${item.status === 'aberta' && item.vencimento < getLocalDateISO() ? 'font-bold text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}">
                 ${item.status === 'aberta' ? (item.vencimento < getLocalDateISO() ? 'Vencido' : 'Em aberto') : 'Baixado' + (item.dataBaixa ? ' em ' + escapeHtml(fmtDateOnlyBR(item.dataBaixa)) : '')}</p>
@@ -2367,7 +2521,7 @@
         ${realizado.map(item => {
           const dia = dataMovimentoCaixa(item);
           return `<div class="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
-            <div><p class="font-bold">${escapeHtml(item.descricao)}</p>
+            <div><p class="font-bold">${descricaoFinanceira(item, placas)}</p>
               <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(dia ? fmtDateOnlyBR(dia) : 'Sem data')}${item.formaPagamento ? ' · ' + escapeHtml(item.formaPagamento) : ''}</p>
             </div><strong class="${item.tipo === 'entrada' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">${item.tipo === 'entrada' ? '+' : '−'} ${fmtBRL(item.valor)}</strong>
           </div>`;
@@ -2417,6 +2571,7 @@
       const rotulo = rotuloPeriodoCaixa(periodo);
       const multiplo = periodo.inicio !== periodo.fim;
       const movsDia = movimentosCaixa(periodo);
+      const placas = new Map(state.ordens.map(os => [os.id, os.placa]));
       const entradasDia = movsDia.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidasDia = movsDia.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldoDia = entradasDia - saidasDia;
@@ -2495,7 +2650,7 @@
               ${movsDia.map(f => `
                 <div class="py-3 flex items-center justify-between gap-2">
                   <div>
-                    <p class="text-xs font-bold">${escapeHtml(f.descricao)}</p>
+                    <p class="text-xs font-bold">${descricaoFinanceira(f, placas)}</p>
                     <p class="text-[11px] text-slate-500">${multiplo ? fmtDateOnlyBR(dataMovimentoCaixa(f)) + ' · ' : ''}${fmtTime(f.data)} · ${escapeHtml(f.formaPagamento || f.categoria || '-')}</p>
                   </div>
                   <div class="flex items-center gap-2">
@@ -2524,7 +2679,10 @@
     }
 
     function ordensComissionadas() {
-      return state.ordens.filter(os => os.pago && os.lavadorId && cents(os.valorComissao) > 0);
+      const sessao = state.session;
+      if (!sessao || !['admin', 'lavador'].includes(sessao.role)) return [];
+      return state.ordens.filter(os => os.pago && os.lavadorId && cents(os.valorComissao) > 0
+        && (sessao.role === 'admin' || os.lavadorId === sessao.id));
     }
 
     function tituloComissao(os) {
@@ -2538,6 +2696,7 @@
     }
 
     function renderComissoesAdmin() {
+      if (state.session?.role !== 'admin') return '';
       const periodo = state.comissoesMes;
       const comissionados = new Map(state.usuarios.filter(u => Number(u.comissao) > 0).map(u => [u.id, u.nome]));
       const todas = ordensComissionadas();
@@ -2560,9 +2719,12 @@
       }
       const panel = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
       return `<div class="grid gap-2 sm:grid-cols-2">
-        <label class="text-sm font-bold">Competência do recebimento da OS
+        <div class="space-y-2">
+          <label class="block text-sm font-bold">Competência do recebimento da OS
           <input type="month" value="${escapeHtml(periodo)}" class="${commerceInput}" onchange="app.filtrarComissoes('mes', this.value)" />
-        </label>
+          </label>
+          <button type="button" aria-pressed="${periodo === ''}" class="${commerceAction}" onclick="app.filtrarComissoes('mes', '')">Global · todos os períodos</button>
+        </div>
         <label class="text-sm font-bold">Comissionado
           <select class="${commerceInput}" onchange="app.filtrarComissoes('pessoa', this.value)">
             <option value="">Todos</option>
@@ -2586,7 +2748,7 @@
               return `<div class="flex items-start gap-2 border-t border-slate-200 pt-2 dark:border-slate-800">
                 ${os.comissaoTituloId ? '' : `<input type="checkbox" name="ordem" value="${escapeHtml(os.id)}" aria-label="Selecionar OS ${escapeHtml(os.numeroOs)}" class="mt-1" />`}
                 <div class="min-w-0 flex-1">
-                  <p class="text-sm font-bold">OS #${escapeHtml(os.numeroOs)} · ${escapeHtml(os.placa)} ${escapeHtml(os.modelo)}</p>
+                  <p class="text-sm font-bold">OS #${escapeHtml(os.numeroOs)} · ${placaMercosul(os.placa)} ${escapeHtml(os.modelo)}</p>
                   <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(os.clienteNome)} · ${fmtDateOnlyBR(dataComissao(os))}</p>
                   <p class="mt-0.5 break-words text-sm">${escapeHtml(comissionaveis || 'Serviço registrado na OS')}</p>
                 </div>
@@ -2609,6 +2771,7 @@
     }
 
     function renderMinhasComissoes() {
+      if (state.session?.role !== 'lavador') return '';
       const minhas = ordensComissionadas().filter(o => o.lavadorId === state.session.id);
       const total = minhas.reduce((s, o) => s + Number(o.valorComissao || 0), 0);
       return `
@@ -2621,7 +2784,7 @@
           ${minhas.map(o => `
             <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <p class="text-sm font-bold">OS #${o.numeroOs} • ${o.placa} (${o.modelo})</p>
+                <p class="text-sm font-bold">OS #${escapeHtml(o.numeroOs)} · ${placaMercosul(o.placa)} ${escapeHtml(o.modelo)}</p>
                 <p class="text-xs text-slate-500">${fmtDate(o.dataConclusao || o.dataEntrada)} • Total OS: ${fmtBRL(o.valorTotal)}${o.duracaoLimpeza ? ` • Tempo: ${o.duracaoLimpeza}` : ''}</p>
               </div>
               <div class="shrink-0 text-right">
@@ -2743,7 +2906,7 @@
                   <div class="flex justify-between items-start">
                     <div>
                       <span class="text-[11px] font-bold text-[#0066FF] dark:text-[#00E5FF]">OS #${os.numeroOs}</span>
-                      <h4 class="text-base font-extrabold">${os.modelo} • <span class="font-mono">${os.placa}</span></h4>
+                      <h4 class="text-base font-extrabold">${os.modelo} • ${placaMercosul(os.placa)}</h4>
                     </div>
                     <span class="px-2.5 py-1 rounded-full text-[11px] font-bold text-white ${st.cls}">${st.txt}</span>
                   </div>
@@ -2785,7 +2948,7 @@
                   </div>
                   <div>
                     <p class="font-extrabold text-sm">${v.modelo}</p>
-                    <p class="text-xs text-slate-500"><span class="font-mono font-bold text-slate-700 dark:text-slate-300">${v.placa}</span> • ${v.cor || '-'} • Porte ${v.porte}</p>
+                    <p class="text-xs text-slate-500">${placaMercosul(v.placa)} • ${v.cor || '-'} • Porte ${v.porte}</p>
                   </div>
                 </div>
               `).join('')}
@@ -2809,7 +2972,7 @@
                 <div class="flex justify-between items-start">
                   <div>
                     <p class="text-xs text-slate-400 font-bold">OS #${os.numeroOs} • ${fmtDate(os.dataEntrada)}</p>
-                    <h4 class="font-extrabold text-sm mt-0.5">${os.modelo} (${os.placa})</h4>
+                    <h4 class="font-extrabold text-sm mt-0.5">${placaMercosul(os.placa)} ${escapeHtml(os.modelo)}</h4>
                     ${dur ? `<p class="text-[11px] text-purple-500 font-semibold mt-0.5"><i class="fa-regular fa-clock mr-1"></i>Tempo total de limpeza: ${dur}</p>` : ''}
                   </div>
                   <span class="font-extrabold text-sm text-[#0066FF] dark:text-[#00E5FF]">${fmtBRL(os.valorTotal)}</span>
@@ -2845,7 +3008,7 @@
               <div>
                 <label class="text-xs font-bold text-slate-500">Escolha o Veículo</label>
                 <select id="cli-ag-veic" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
-                  ${meusVeiculos.map(v => `<option value="${v.id}">${v.placa} - ${v.modelo} (Porte ${v.porte})</option>`).join('')}
+                  ${meusVeiculos.map(v => `<option value="${v.id}">${textoPlaca(v.placa)} - ${v.modelo} (Porte ${v.porte})</option>`).join('')}
                 </select>
               </div>
               <div>
@@ -2873,7 +3036,7 @@
             ${meusAg.map(a => `
               <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex justify-between items-center">
                 <div>
-                  <p class="text-sm font-bold">${a.servicoNome} • ${a.placa}</p>
+                  <p class="text-sm font-bold">${escapeHtml(a.servicoNome)} · ${placaMercosul(a.placa)}</p>
                   <p class="text-xs text-slate-500">${fmtDate(a.dataHora)}</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF] uppercase">${a.status}</span>
@@ -3039,8 +3202,8 @@
           <div class="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-slate-700 dark:bg-slate-900">
             <label for="os-placa" class="block text-sm font-bold text-slate-900 dark:text-slate-100">1. Placa do veículo *</label>
             <div class="flex gap-2">
-              <input id="os-placa" type="text" autocomplete="off" aria-describedby="os-placa-hint" value="${preV?.placa || ''}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
-                class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 font-mono text-base font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:border-slate-700 dark:bg-slate-950 sm:px-4 sm:text-lg" />
+              <input id="os-placa" type="text" autocomplete="off" aria-describedby="os-placa-hint" value="${normPlaca(preV?.placa)}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
+                class="vehicle-plate-input min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 font-mono text-base font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:border-slate-700 dark:bg-slate-950 sm:px-4 sm:text-lg" />
               <button id="os-buscar-placa" type="button" onclick="app.verificarPlacaBtn()" class="px-4 py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shrink-0">
                 <i class="fa-solid fa-magnifying-glass mr-1"></i>Buscar
               </button>
@@ -3168,7 +3331,7 @@
       openModal(`Iniciar Limpeza — OS #${os.numeroOs}`, `
         <form onsubmit="app.confirmarInicioLimpeza(event, '${os.id}')" class="space-y-4">
           <div class="p-3.5 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30">
-            <p class="font-extrabold text-sm">${os.placa} • ${os.modelo} (${os.cor || '-'})</p>
+            <p class="font-extrabold text-sm">${placaMercosul(os.placa)} ${escapeHtml(os.modelo)} (${os.cor || '-'})</p>
             <p class="text-xs text-slate-500 dark:text-slate-300 mt-0.5">Cliente: ${os.clienteNome}</p>
           </div>
 
@@ -3208,7 +3371,7 @@
       openModal(`Finalizar Limpeza — OS #${os.numeroOs}`, `
         <div class="space-y-4">
           <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-            <p class="font-extrabold text-sm">${os.placa} • ${os.modelo}</p>
+            <p class="font-extrabold text-sm">${placaMercosul(os.placa)} ${escapeHtml(os.modelo)}</p>
             <p class="text-xs text-slate-500 dark:text-slate-300 mt-0.5">
               Cliente: <strong>${os.clienteNome}</strong>
               ${os.dataInicioLimpeza ? ` • Início: ${fmtTime(os.dataInicioLimpeza)}` : ''}
@@ -3246,7 +3409,7 @@
       const isAdmin = state.session.role === 'admin';
       const duracao = os.duracaoLimpeza || (os.dataInicioLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
 
-      openModal(`OS #${os.numeroOs} — ${os.placa}`, `
+      openModal(`OS #${os.numeroOs} - ${textoPlaca(os.placa)}`, `
         <div class="space-y-4">
           <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-1">
             <p class="font-extrabold text-base">${os.modelo} <span class="text-xs font-normal text-slate-500">(${os.cor || '-'} • Porte ${os.porte})</span></p>
@@ -3350,7 +3513,7 @@
       openModal(`Receber OS #${os.numeroOs}`, `
         <form onsubmit="app.finalizarOs(event, '${os.id}')" class="space-y-4">
           <div class="p-4 rounded-2xl bg-emerald-500/10 text-center">
-            <p class="text-xs text-slate-500">Valor a Receber (${os.placa})</p>
+            <p class="text-xs text-slate-500">Valor a receber</p><div class="mt-1">${placaMercosul(os.placa)}</div>
             <p id="fin-os-valor" class="text-3xl font-extrabold text-emerald-500 mt-1">${fmtBRL(os.valorTotal)}</p>
           </div>
           <div id="fin-os-pacote-area" hidden>
@@ -3434,26 +3597,27 @@
     }
 
     function openClienteModal(id = null) {
+      if (!podeCadastrarCliente() || (id && state.session.role !== 'admin')) return;
       const c = id ? state.clientes.find(x => x.id === id) : null;
       openModal(c ? 'Editar Cliente' : 'Novo Cliente', `
         <form onsubmit="app.saveCliente(event, '${id || ''}')" class="space-y-3">
           <div>
             <label class="text-xs font-bold text-slate-500">Nome Completo *</label>
-            <input id="c-nome" type="text" value="${c?.nome || ''}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+            <input id="c-nome" type="text" value="${escapeHtml(c?.nome)}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label class="text-xs font-bold text-slate-500">Celular / WhatsApp * (os 4 últimos dígitos serão a senha)</label>
-            <input id="c-whats" type="tel" value="${c?.whatsapp || ''}" oninput="this.value=app.maskPhone(this.value)" placeholder="(22) 99999-9999" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+            <input id="c-whats" type="tel" value="${escapeHtml(c?.whatsapp)}" oninput="this.value=app.maskPhone(this.value)" placeholder="(22) 99999-9999" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
           </div>
           <div>
             <label class="text-xs font-bold text-slate-500">CPF (opcional)</label>
-            <input id="c-cpf" type="text" value="${c?.cpf || ''}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+            <input id="c-cpf" type="text" value="${escapeHtml(c?.cpf)}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
           </div>
           ${!c ? `
             <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
               <p class="text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] mb-2">Primeiro Veículo (opcional agora, pode adicionar vários depois)</p>
               <div class="grid grid-cols-2 gap-2">
-                <input id="c-v-placa" type="text" placeholder="Placa (ABC1D23)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm uppercase font-mono" />
+                <input id="c-v-placa" type="text" placeholder="Placa (ABC1D23)" class="vehicle-plate-input px-3 py-2 rounded-xl text-sm uppercase font-mono" />
                 <input id="c-v-modelo" type="text" placeholder="Modelo (Ex: Civic)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
                 <input id="c-v-cor" type="text" placeholder="Cor" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
                 <select id="c-v-porte" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
@@ -3471,12 +3635,14 @@
     }
 
     function openVeiculoModal(clienteId) {
+      if (!podeCadastrarCliente()) return;
       const c = state.clientes.find(x => x.id === clienteId);
+      if (!c) return;
       openModal(`Adicionar Veículo — ${c?.nome || ''}`, `
         <form onsubmit="app.saveVeiculo(event, '${clienteId}')" class="space-y-3">
           <div>
             <label class="text-xs font-bold text-slate-500">Placa *</label>
-            <input id="v-placa" type="text" required placeholder="ABC1D23" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm uppercase font-mono" />
+            <input id="v-placa" type="text" required placeholder="ABC1D23" class="vehicle-plate-input w-full mt-1 px-3 py-2.5 rounded-xl text-sm uppercase font-mono" />
           </div>
           <div>
             <label class="text-xs font-bold text-slate-500">Modelo / Marca *</label>
@@ -3563,7 +3729,7 @@
             <select id="ag-veic" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm">
               ${state.veiculos.map(v => {
                 const c = state.clientes.find(x => x.id === v.clienteId);
-                return `<option value="${v.id}">${v.placa} - ${v.modelo} (${c?.nome || 'Cliente'})</option>`;
+                return `<option value="${v.id}">${textoPlaca(v.placa)} - ${v.modelo} (${c?.nome || 'Cliente'})</option>`;
               }).join('')}
             </select>
           </div>
@@ -3660,8 +3826,24 @@
       docPdf.setFontSize(10);
       docPdf.text(`Cliente: ${os.clienteNome}   |   WhatsApp: ${os.clienteWhatsapp || '-'}`, 14, y);
       y += 6;
-      docPdf.text(`Veículo: ${os.modelo}   |   Placa: ${os.placa}   |   Cor: ${os.cor || '-'}   |   Porte: ${os.porte}`, 14, y);
+      docPdf.text(`Veículo: ${os.modelo}   |   Cor: ${os.cor || '-'}   |   Porte: ${os.porte}`, 14, y);
       y += 6;
+      docPdf.setFillColor(255, 255, 255);
+      docPdf.setDrawColor(139, 153, 169);
+      docPdf.roundedRect(14, y - 3, 31, 12, 1, 1, 'FD');
+      docPdf.setFillColor(7, 55, 132);
+      docPdf.rect(14.2, y - 2.8, 30.6, 3.5, 'F');
+      docPdf.setFont('helvetica', 'bold');
+      docPdf.setFontSize(6);
+      docPdf.setTextColor(255, 255, 255);
+      docPdf.text('BRASIL', 29.5, y - 0.1, { align: 'center' });
+      docPdf.setFont('courier', 'bold');
+      docPdf.setFontSize(11);
+      docPdf.setTextColor(20, 20, 20);
+      docPdf.text(textoPlaca(os.placa), 29.5, y + 6, { align: 'center' });
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.setFontSize(10);
+      y += 15;
 
       const duracao = os.duracaoLimpeza || (os.dataInicioLimpeza && os.dataFimLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
       if (os.dataInicioLimpeza || os.dataFimLimpeza) {
@@ -4165,7 +4347,7 @@
             const v = state.veiculos.find(x => x.clienteId === c.id && x.empresaId === state.empresaAtual.empresaId);
             return `<button type="button" onclick="app.selectClienteLogin('${c.id}')" class="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-left text-xs font-bold hover:bg-[#0066FF]/20 flex justify-between">
               <span>${c.nome}</span>
-              <span class="font-mono text-slate-500">${v ? v.placa : 'Sem placa'}</span>
+              ${v ? placaMercosul(v.placa) : 'Sem placa'}
             </button>`;
           }).join('');
           box.classList.remove('hidden');
@@ -4257,7 +4439,7 @@
 
       filtrarComissoes(campo, valor) {
         if (state.session?.role !== 'admin') return;
-        if (campo === 'mes' && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) state.comissoesMes = valor;
+        if (campo === 'mes' && (valor === '' || /^\d{4}-(0[1-9]|1[0-2])$/.test(valor))) state.comissoesMes = valor;
         if (campo === 'pessoa') state.comissionadoId = valor;
         renderCurrentTab();
       },
@@ -4289,7 +4471,7 @@
           openModal('Pagar comissão', `<form class="space-y-3" data-comissionado="${escapeHtml(comissionado)}" data-periodo="${escapeHtml(periodo)}" data-total="${total}" onsubmit="app.gerarPagamentoComissao(event)">
             <p class="text-sm font-bold">${escapeHtml(nome)} · ${itens.length} OS · ${fmtBRL(total / 100)}</p>
             <ul class="max-h-36 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2 text-xs dark:bg-slate-800">
-              ${itens.map(os => `<li><strong>OS #${escapeHtml(os.numeroOs)} · ${escapeHtml(os.placa)} · ${fmtBRL(os.valorComissao)}</strong>
+              ${itens.map(os => `<li><strong>OS #${escapeHtml(os.numeroOs)} · ${placaMercosul(os.placa)} · ${fmtBRL(os.valorComissao)}</strong>
                 <p>${escapeHtml(os.clienteNome)} · ${escapeHtml((os.itens || []).filter(i => i.comissionavel !== false).map(i => i.nome).join(', '))}</p>
               </li>`).join('')}
             </ul>
@@ -4367,7 +4549,7 @@
             const planoContaId = vincularPlano(transaction, plano, planoId, 'despesa');
             if (!planoContaId) throw new Error('A conta selecionada está indisponível.');
             const nome = dados[0].lavadorNome || 'Comissionado';
-            const descricao = `Comissão · ${nome} · ${periodo}`;
+            const descricao = `Comissão · ${nome} · ${periodo || 'Seleção global'}`;
             transaction.set(titulo, {
               empresaId, tipo: 'conta_pagar', status: agora ? 'paga' : 'aberta', categoria: 'Comissões',
               descricao, valor: total / 100, vencimento, criadoEm, planoContaId, comissionadoId: comissionado, competenciaComissao: periodo,
@@ -4705,7 +4887,7 @@
           <label class="block text-sm font-bold">Veículo
             <select name="veiculo" class="${commerceInput}" required>
               <option value="">Selecione a placa</option>
-              ${disponiveis.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
+              ${disponiveis.map(v => `<option value="${escapeHtml(v.id)}">${textoPlaca(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
             </select>
           </label>
           <button type="submit" class="${commerceAction} w-full">Vincular veículo</button>
@@ -4756,7 +4938,7 @@
         if (!empresa || !ordens.length) return;
         const valor = n => (Number(n || 0)).toFixed(2).replace('.', ',');
         const rows = [['Empresa', 'Competência', 'OS', 'Placa', 'Data', 'Serviços', 'Situação', 'Valor da OS (R$)', 'A cobrar (R$)'],
-          ...ordens.map(os => [empresa.nome, convenios.mes, os.numeroOs, os.placa, fmtDate(os.dataConclusao || os.dataEntrada),
+          ...ordens.map(os => [empresa.nome, convenios.mes, os.numeroOs, textoPlaca(os.placa), fmtDate(os.dataConclusao || os.dataEntrada),
             (os.itens || []).map(i => i.nome).join(', '), situacaoConvenio(os), valor(os.valorTotal),
             valor(os.faturamentoConvenio === 'pendente' ? os.valorTotal : 0)])];
         const cell = item => {
@@ -4807,7 +4989,7 @@
               throw new Error('Esta OS não está pendente de cobrança.');
             }
             transaction.update(ordemRef, { pago: true, formaPagamento, faturamentoConvenio: 'recebido', recebidoEm: data });
-            transaction.set(caixa, { empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço', descricao: `Convênio · OS #${os.numeroOs} · ${os.placa}`,
+            transaction.set(caixa, { empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço', descricao: `Convênio · OS #${os.numeroOs} · ${textoPlaca(os.placa)}`,
               osId, convenioId: os.convenioId, planoContaId: os.planoContaId || '', valor: Number(os.valorTotal || 0), formaPagamento, data, dataBaixa: baixa });
           });
           if (form.isConnected) closeModal();
@@ -4834,7 +5016,7 @@
             <label class="block text-sm font-bold">Cliente e veículo
               <select name="veiculo" required onchange="app.atualizarItensOrcamento(this.form)" class="mt-1 block w-full rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
                 <option value="">Selecione o veículo</option>
-                ${veiculos.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(clientes.get(v.clienteId).nome)} · ${escapeHtml(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
+                ${veiculos.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(clientes.get(v.clienteId).nome)} · ${textoPlaca(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
               </select>
             </label>
             <label class="block text-sm font-bold">Validade
@@ -4910,7 +5092,7 @@
         if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
         if (phone.length < 12) return toast('O cliente precisa ter um WhatsApp válido no orçamento.', 'error');
         const itens = o.itens.map(item => `• ${item.nome}: ${fmtBRL(item.preco)}`).join('\n');
-        const msg = `Olá, ${o.clienteNome}! Segue o orçamento da ${state.empresaAtual.nomeEmpresa} para ${o.modelo} (${o.placa}).\n\n${itens}\n\nTotal: ${fmtBRL(o.valorTotal)}\nVálido até ${fmtDateOnlyBR(o.validade)}.\n\nPodemos seguir com os serviços?`;
+        const msg = `Olá, ${o.clienteNome}! Segue o orçamento da ${state.empresaAtual.nomeEmpresa} para ${o.modelo} (${textoPlaca(o.placa)}).\n\n${itens}\n\nTotal: ${fmtBRL(o.valorTotal)}\nVálido até ${fmtDateOnlyBR(o.validade)}.\n\nPodemos seguir com os serviços?`;
         window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
       },
 
@@ -4947,8 +5129,16 @@
       },
 
       setSearchClientes(val) {
+        if (!podeCadastrarCliente()) return;
+        const input = document.getElementById('clientes-busca');
+        const foco = document.activeElement === input;
         state.searchClientes = val;
         renderCurrentTab();
+        if (foco) {
+          const novo = document.getElementById('clientes-busca');
+          novo.focus();
+          novo.setSelectionRange(input.selectionStart, input.selectionEnd);
+        }
       },
 
       setPeriodoCaixa(modo) {
@@ -5008,10 +5198,10 @@
           seen.add(candidate);
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-slate-800';
-          button.textContent = vehicle.modelo ? `${vehicle.placa} · ${vehicle.modelo}` : vehicle.placa;
+          button.className = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-600';
+          button.innerHTML = `${placaMercosul(vehicle.placa)} <span>${escapeHtml(vehicle.modelo || '')}</span>`;
           button.addEventListener('click', () => {
-            document.getElementById('os-placa').value = vehicle.placa;
+            document.getElementById('os-placa').value = textoPlaca(vehicle.placa);
             this.verificarPlacaBtn();
             document.getElementById('os-placa').focus();
           });
@@ -5152,6 +5342,7 @@
 
       async saveNovaOs(e) {
         e.preventDefault();
+        if (!podeCadastrarCliente()) return;
         const form = e.currentTarget;
         const submit = form.querySelector('button[type="submit"]');
         if (submit.disabled) return;
@@ -5183,32 +5374,23 @@
         submit.disabled = true;
         try {
           if (!clienteId) {
-            const existingCli = state.clientes.find(c => c.empresaId === eid && onlyDigits(c.whatsapp) === onlyDigits(clienteWhatsapp));
-            if (existingCli) {
-              clienteId = existingCli.id;
-            } else {
-              const refC = await addDoc(collection(db, 'clientes'), {
+            clienteId = await registrarCliente({
                 empresaId: eid,
                 nome: clienteNome,
                 whatsapp: clienteWhatsapp,
-                pinCliente: onlyDigits(clienteWhatsapp).slice(-4),
-                criadoEm: new Date().toISOString()
-              });
-              clienteId = refC.id;
-            }
+                pinCliente: onlyDigits(clienteWhatsapp).slice(-4)
+            }, { reutilizar: true });
           }
 
           if (!veiculoId) {
-            const refV = await addDoc(collection(db, 'veiculos'), {
+            veiculoId = await registrarVeiculo({
               empresaId: eid,
               clienteId,
               placa,
               modelo,
               cor,
-              porte,
-              criadoEm: new Date().toISOString()
-            });
-            veiculoId = refV.id;
+              porte
+            }, true);
           }
 
           const itens = checks.map(c => ({ id: c.value, nome: c.dataset.nome, preco: Number(c.dataset.preco) }));
@@ -5279,7 +5461,7 @@
           if (orcamentoId) await carregarOrcamentos();
         } catch (err) {
           console.error(err);
-          toast('Erro ao abrir OS.', 'error');
+          toast(errosCadastro.includes(err.message) ? err.message : 'Erro ao abrir OS.', 'error');
           if (orcamentoId) await carregarOrcamentos();
         } finally {
           submit.disabled = false;
@@ -5362,7 +5544,7 @@
         toast('Gerando PDF com fotos proporcionais...', 'info');
         try {
           const blob = await buildOsPdfBlob(os);
-          const fileName = `${state.empresaAtual.empresaId}_OS_${os.numeroOs}_${os.placa}.pdf`;
+        const fileName = `${state.empresaAtual.empresaId}_OS_${os.numeroOs}_${textoPlaca(os.placa)}.pdf`;
           if (baixar) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -5390,13 +5572,13 @@
 
         const dur = os.duracaoLimpeza || (os.dataInicioLimpeza && os.dataFimLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
         const itensTxt = (os.itens || []).map(i => `• ${i.nome} (${fmtBRL(i.preco)})`).join('\n');
-        const msg = `Olá, *${os.clienteNome}*! 🚗✨\n\nA limpeza do seu veículo *${os.modelo} (${os.placa})* foi *FINALIZADA* na *${state.empresaAtual.nomeEmpresa}*!\n\n*OS #${os.numeroOs}*${dur ? `\n*Tempo de limpeza:* ${dur}` : ''}\n${itensTxt}\n*Total:* ${fmtBRL(os.valorTotal)}\n\nSegue o relatório em PDF com o registro de Antes e Depois. Aguardamos você!`;
+        const msg = `Olá, *${os.clienteNome}*! 🚗✨\n\nA limpeza do seu veículo *${os.modelo} (${textoPlaca(os.placa)})* foi *FINALIZADA* na *${state.empresaAtual.nomeEmpresa}*!\n\n*OS #${os.numeroOs}*${dur ? `\n*Tempo de limpeza:* ${dur}` : ''}\n${itensTxt}\n*Total:* ${fmtBRL(os.valorTotal)}\n\nSegue o relatório em PDF com o registro de Antes e Depois. Aguardamos você!`;
 
         const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
 
         if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
           try {
-            await navigator.share({ title: `OS #${os.numeroOs} - ${os.placa}`, text: msg, files: [pdfFile] });
+            await navigator.share({ title: `OS #${os.numeroOs} - ${textoPlaca(os.placa)}`, text: msg, files: [pdfFile] });
             return;
           } catch (err) {
             if (err?.name === 'AbortError') return;
@@ -5492,7 +5674,7 @@
             });
             if (!pacoteRef || valorRecebido > 0) transaction.set(caixa, {
               empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço',
-              descricao: `OS #${ordem.numeroOs} - ${ordem.placa} (${ordem.clienteNome})`,
+              descricao: `OS #${ordem.numeroOs} - ${textoPlaca(ordem.placa)} (${ordem.clienteNome})`,
               valor: valorRecebido, formaPagamento: forma, osId, data, dataBaixa: baixa
             });
           });
@@ -5529,6 +5711,10 @@
 
       async saveCliente(e, id) {
         e.preventDefault();
+        if (!podeCadastrarCliente() || (id && state.session.role !== 'admin')) return;
+        const form = e.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
         const eid = state.empresaAtual.empresaId;
         const nome = document.getElementById('c-nome').value.trim();
         const whatsapp = document.getElementById('c-whats').value.trim();
@@ -5543,36 +5729,30 @@
           cpf: document.getElementById('c-cpf').value.trim()
         };
 
+        const placa = normPlaca(document.getElementById('c-v-placa')?.value);
+        const modelo = document.getElementById('c-v-modelo')?.value.trim() || '';
+        if (!id && Boolean(placa) !== Boolean(modelo)) {
+          return toast('Preencha a placa e o modelo para cadastrar o primeiro veículo.', 'error');
+        }
+        const veiculo = !id && placa ? {
+          placa, modelo, cor: document.getElementById('c-v-cor').value.trim(),
+          porte: document.getElementById('c-v-porte').value || 'M'
+        } : null;
+        button.disabled = true;
         try {
-          let clienteId = id;
-          if (id) {
-            await updateDoc(doc(db, 'clientes', id), payload);
-          } else {
-            payload.criadoEm = new Date().toISOString();
-            const ref = await addDoc(collection(db, 'clientes'), payload);
-            clienteId = ref.id;
-            const placa = normPlaca(document.getElementById('c-v-placa')?.value);
-            const modelo = document.getElementById('c-v-modelo')?.value.trim();
-            if (placa && modelo) {
-              await addDoc(collection(db, 'veiculos'), {
-                empresaId: eid,
-                clienteId,
-                placa,
-                modelo,
-                cor: document.getElementById('c-v-cor')?.value.trim() || '',
-                porte: document.getElementById('c-v-porte')?.value || 'M',
-                criadoEm: new Date().toISOString()
-              });
-            }
-          }
-          closeModal();
-          toast(`Cliente salvo! Senha de acesso: ${pinCliente}`, 'success');
+          await registrarCliente(payload, { id, veiculo });
+          if (form.isConnected) closeModal();
+          toast(state.session?.role === 'admin' ? `Cliente salvo! Senha de acesso: ${pinCliente}` : 'Cliente cadastrado.', 'success');
         } catch (err) {
-          toast('Erro ao salvar cliente.', 'error');
+          console.error(err);
+          toast(errosCadastro.includes(err.message) ? err.message : 'Erro ao salvar cliente.', 'error');
+        } finally {
+          button.disabled = false;
         }
       },
 
       async deleteCliente(id) {
+        if (state.session?.role !== 'admin' || !state.clientes.some(c => c.id === id)) return;
         if (!confirm('Excluir este cliente e seus veículos vinculados?')) return;
         const veics = state.veiculos.filter(v => v.clienteId === id);
         for (const v of veics) await deleteDoc(doc(db, 'veiculos', v.id));
@@ -5582,23 +5762,30 @@
 
       async saveVeiculo(e, clienteId) {
         e.preventDefault();
+        if (!podeCadastrarCliente() || !state.clientes.some(c => c.id === clienteId)) return;
+        const form = e.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
         const placa = normPlaca(document.getElementById('v-placa').value);
         const modelo = document.getElementById('v-modelo').value.trim();
-        if (!placa || !modelo) return;
-        await addDoc(collection(db, 'veiculos'), {
-          empresaId: state.empresaAtual.empresaId,
-          clienteId,
-          placa,
-          modelo,
-          cor: document.getElementById('v-cor').value.trim(),
-          porte: document.getElementById('v-porte').value,
-          criadoEm: new Date().toISOString()
-        });
-        closeModal();
-        toast(`Veículo ${placa} vinculado!`, 'success');
+        button.disabled = true;
+        try {
+          await registrarVeiculo({
+            empresaId: state.empresaAtual.empresaId, clienteId, placa, modelo,
+            cor: document.getElementById('v-cor').value.trim(), porte: document.getElementById('v-porte').value
+          });
+          if (form.isConnected) closeModal();
+          toast(`Veículo ${placa} vinculado.`, 'success');
+        } catch (err) {
+          console.error(err);
+          toast(errosCadastro.includes(err.message) ? err.message : 'Erro ao salvar veículo.', 'error');
+        } finally {
+          button.disabled = false;
+        }
       },
 
       async deleteVeiculo(id) {
+        if (state.session?.role !== 'admin' || !state.veiculos.some(v => v.id === id)) return;
         if (!confirm('Remover este veículo do cliente?')) return;
         await deleteDoc(doc(db, 'veiculos', id));
         toast('Veículo removido.', 'info');
