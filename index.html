@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#02102E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>MAAF Lava Jato — Gestão & Estética Automotiva</title>
-  <link rel="icon" type="image/png" href="./logo.png" />
-  <link rel="apple-touch-icon" href="./logo.png" />
-  <link rel="manifest" href="./manifest.json" />
+  <title>MAAF LAVA JATO 2.0 PREMIUM — Demo</title>
+  <link rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" />
+  
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -60,7 +60,9 @@
         padding: 20px;
       }
     }
-  </style>
+  
+    .premium-panel{padding:20px;border:1px solid #64748b44;border-radius:18px;background:#ffffff;margin:16px 0}.dark .premium-panel{background:#0c1b34}.premium-panel h2{font-size:18px;font-weight:800;margin-bottom:15px}.hero{background:linear-gradient(115deg,#092044,#0066ff);color:white;padding:30px;border-radius:24px}.hero h1{font-size:clamp(24px,4vw,42px);font-weight:900;line-height:1.1;margin:12px 0}.hero small{letter-spacing:3px;color:#00e5ff}.hero p{margin-bottom:18px}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:15px 0}.premium-metric{padding:18px;border-radius:14px;border:1px solid #64748b44;background:#64748b0b}.premium-metric small,.stock-row small,.car-tile small{display:block;opacity:.75;font-size:12px}.premium-metric strong{display:block;font-size:24px;color:#0088ff;margin-top:8px}.premium-btn{background:#0066ff;color:white;padding:10px 15px;border-radius:10px;font-weight:700;font-size:12px;margin:3px}.kanban{display:grid;grid-template-columns:repeat(4,minmax(170px,1fr));gap:10px;overflow:auto}.lane{background:#64748b15;padding:10px;border-radius:12px;max-height:390px;overflow:auto}.lane h3{font-size:13px;font-weight:800;margin-bottom:10px}.car-tile{display:block;text-align:left;width:100%;border:1px solid #64748b44;border-left:3px solid #0088ff;border-radius:10px;padding:10px;margin-bottom:8px}.car-tile span{display:block;color:#0088ff;font-weight:800}.stock-row{display:flex;align-items:center;gap:8px;padding:14px 0;border-bottom:1px solid #64748b44}.stock-row>div{flex:1}.stock-row progress{width:100%;max-width:180px;accent-color:#0066ff}#mobile-nav{overflow-x:auto;justify-content:flex-start}#mobile-nav button{min-width:65px}.demo-banner{background:#0e7490;color:white;padding:9px;text-align:center;font-size:12px;font-weight:700}
+    </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-[#02102E] dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-200">
 
@@ -70,13 +72,13 @@
   <!-- LOADING INICIAL -->
   <div id="loading-screen" class="fixed inset-0 z-[90] bg-[#02102E] flex flex-col items-center justify-center gap-4 text-white">
     <div class="w-24 h-24 rounded-3xl bg-[#0066FF]/15 border border-[#00E5FF]/40 p-2 flex items-center justify-center shadow-lg shadow-[#0066FF]/20 animate-pulse overflow-hidden">
-      <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-2xl"
+      <img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-2xl"
            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
       <i class="fa-solid fa-car-side text-3xl text-[#00E5FF] hidden"></i>
     </div>
     <div class="text-center">
       <h1 class="text-xl font-extrabold tracking-tight">MAAF <span class="text-[#00E5FF]">LAVA JATO</span></h1>
-      <p id="loading-status" class="text-xs text-slate-400 mt-1">Conectando ao Firebase...</p>
+      <p id="loading-status" class="text-xs text-slate-400 mt-1">Carregando demonstração...</p>
     </div>
   </div>
 
@@ -85,7 +87,7 @@
     <div class="w-full max-w-md bg-white dark:bg-slate-900/95 rounded-3xl shadow-2xl border border-slate-200 dark:border-[#0066FF]/30 overflow-hidden">
       <div class="p-6 text-center bg-gradient-to-b from-[#02102E] to-[#003A99] text-white border-b border-[#00E5FF]/20">
         <div class="w-24 h-24 mx-auto rounded-2xl bg-[#02102E] border border-[#00E5FF]/40 p-1.5 flex items-center justify-center mb-3 shadow-lg shadow-[#0066FF]/30 overflow-hidden">
-          <img src="./logo.png" alt="Logo MAAF Lava Jato" class="w-full h-full object-contain rounded-xl"
+          <img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" alt="Logo MAAF Lava Jato" class="w-full h-full object-contain rounded-xl"
                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
           <i class="fa-solid fa-spray-can-sparkles text-3xl text-[#00E5FF] hidden"></i>
         </div>
@@ -93,7 +95,7 @@
         <p class="text-xs text-[#00E5FF] font-semibold mt-1 tracking-wide">Estética Automotiva & Gestão de Pátio</p>
       </div>
 
-      <div class="p-6">
+      <div class="p-6"><div class="demo-banner rounded-xl mb-4">DEMO LOCAL · Admin: 1234 · Lucas: 2222 · Cliente: 1111</div>
         <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
           <button id="tab-login-equipe" onclick="app.setLoginMode('equipe')" class="py-2.5 text-sm font-semibold rounded-lg bg-white dark:bg-[#0066FF] text-[#0066FF] dark:text-white shadow-sm transition">
             <i class="fa-solid fa-user-shield mr-1.5"></i>Equipe
@@ -143,7 +145,7 @@
         <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            Nuvem Firebase Online
+            Demonstração local
           </span>
           <span>MAAF Sistemas</span>
         </div>
@@ -158,7 +160,7 @@
     <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
       <div class="p-4 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800">
         <div class="w-11 h-11 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow">
-          <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
+          <img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
           <i class="fa-solid fa-car-side text-[#00E5FF] text-lg hidden"></i>
         </div>
@@ -185,7 +187,7 @@
       <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-            <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
+            <img src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
                  onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
             <i class="fa-solid fa-car-side text-[#00E5FF] hidden"></i>
           </div>
@@ -237,29 +239,25 @@
   <div id="print-area"></div>
 
   <!-- SCRIPT PRINCIPAL + FIREBASE -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  <script>
+    const db = {};
+    let company = localStorage.getItem('maaf_demo_company') || 'studio';
+    const companies = {studio:'MAAF Studio Premium',express:'MAAF Express'};
+    const key = () => 'maaf_premium_demo_v2_'+company;
+    const uid = () => Math.random().toString(36).slice(2)+Date.now().toString(36);
+    const collection = (_,name) => ({name});
+    const doc = (_,name,id) => ({name,id});
+    let store; let listeners=[];
+    const snap = (r) => r.id ? {exists:()=>!!store[r.name]?.[r.id],data:()=>store[r.name]?.[r.id]} : {empty:!Object.keys(store[r.name]||{}).length,docs:Object.entries(store[r.name]||{}).map(([id,v])=>({id,data:()=>v}))};
+    const getDoc = async r => snap(r);
+    function persist(){try{localStorage.setItem(key(),JSON.stringify(store));}catch(e){toast('Limite de armazenamento local atingido.','error');throw e;}}
+    function notify(name){for(const [r,fn] of listeners)if(r.name===name)fn(snap(r));}
+    const setDoc=async(r,v)=>{(store[r.name]??={})[r.id]=v;persist();notify(r.name);};
+    const addDoc=async(r,v)=>{const id=uid();await setDoc({...r,id},v);return {id};};
+    const updateDoc=async(r,v)=>setDoc(r,{...store[r.name]?.[r.id],...v});
+    const deleteDoc=async r=>{delete store[r.name][r.id];persist();notify(r.name);};
+    const onSnapshot=(r,fn)=>{listeners.push([r,fn]);fn(snap(r));};
 
-    // =========================================================================
-    // CONFIGURAÇÕES OFICIAIS (FIREBASE + CLOUDINARY)
-    // =========================================================================
-    const firebaseConfig = {
-      apiKey: "AIzaSyDZ2-BGLFWV_tckN9JPLb8ET4pwYggi4WI",
-      authDomain: "maaflavajato.firebaseapp.com",
-      projectId: "maaflavajato",
-      storageBucket: "maaflavajato.firebasestorage.app",
-      messagingSenderId: "991550876979",
-      appId: "1:991550876979:web:44a99f80e133f7f7f8e246"
-    };
-
-    const CLOUDINARY_CLOUD_NAME = "ortti51a";
-    const CLOUDINARY_UPLOAD_PRESET = "maaflavajato";
-
-    const fbApp = initializeApp(firebaseConfig);
-    const db = getFirestore(fbApp);
 
     // =========================================================================
     // UTILITÁRIOS DE DATA E TEMPO
@@ -312,7 +310,7 @@
         nomeEmpresa: 'MAAF Lava Jato',
         whatsappEmpresa: '',
         endereco: '',
-        adminPin: '1533',
+        adminPin: '1234',
         proximoNumeroOs: 1001
       },
       usuarios: [],
@@ -377,18 +375,7 @@
       setTimeout(() => el.remove(), 3800);
     }
 
-    async function uploadCloudinary(file) {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
-        method: 'POST',
-        body: fd
-      });
-      if (!res.ok) throw new Error('Falha no upload para o Cloudinary');
-      const data = await res.json();
-      return data.secure_url;
-    }
+    async function uploadCloudinary(file) { return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const scale=Math.min(1,900/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.65));};img.onerror=reject;img.src=reader.result;};reader.onerror=reject;reader.readAsDataURL(file);}); }
 
     // Carrega imagem com fetch+Blob (evita erro de cache CORS) e retorna dimensões reais p/ evitar distorção
     async function loadImageData(url, maxDim = 1400) {
@@ -546,7 +533,7 @@
         document.getElementById('loading-screen').classList.add('hidden');
       } catch (err) {
         console.error(err);
-        document.getElementById('loading-status').innerHTML = `<span class="text-rose-400">Erro ao conectar no Firestore. Verifique as regras e sua internet.</span>`;
+        document.getElementById('loading-status').innerHTML = `<span class="text-rose-400">Erro ao carregar dados locais.</span>`;
       }
     }
 
@@ -573,7 +560,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
       const roleLabels = { admin: 'Administrador', lavador: 'Lavador', cliente: 'Área do Cliente' };
       document.getElementById('sidebar-user-role').textContent = `${state.session.nome} • ${roleLabels[state.session.role]}`;
-      state.currentTab = state.session.role === 'cliente' ? 'cliente_home' : 'patio';
+      state.currentTab = state.session.role === 'cliente' ? 'cliente_home' : state.session.role === 'admin' ? 'dashboard' : 'patio';
       renderNavigation();
       renderCurrentTab();
     }
@@ -585,6 +572,10 @@
       const r = state.session?.role;
       if (r === 'admin') {
         return [
+          {id:'dashboard',label:'Dashboard',icon:'fa-chart-line'},
+          {id:'estoque',label:'Estoque',icon:'fa-boxes-stacked'},
+          {id:'fidelidade',label:'Fidelidade',icon:'fa-gift'},
+          {id:'empresas',label:'Empresas',icon:'fa-building'},
           { id: 'patio', label: 'Pátio', icon: 'fa-car-side' },
           { id: 'agenda', label: 'Agenda', icon: 'fa-calendar-days' },
           { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
@@ -637,10 +628,11 @@
       const subEl = document.getElementById('header-subtitle');
 
       switch (state.currentTab) {
+        case 'dashboard': case 'estoque': case 'fidelidade': case 'empresas': titleEl.textContent=({dashboard:'Dashboard executivo',estoque:'Estoque',fidelidade:'MAAF Club',empresas:'Multiempresa'})[state.currentTab];subEl.textContent='PREMIUM • Ambiente demonstrativo';main.innerHTML=renderPremium(state.currentTab);break;
         case 'patio':
           titleEl.textContent = 'Pátio em Tempo Real';
           subEl.textContent = `${state.ordens.filter(o => o.status !== 'entregue').length} veículos no local`;
-          main.innerHTML = renderPatio();
+          main.innerHTML = renderKanban()+renderPatio();
           break;
         case 'agenda':
           titleEl.textContent = 'Agendamentos';
@@ -655,7 +647,7 @@
         case 'financeiro':
           titleEl.textContent = 'Financeiro & Fechamento';
           subEl.textContent = 'Fluxo de caixa, comissões e fechamento diário em PDF';
-          main.innerHTML = renderFinanceiro();
+          main.innerHTML = renderAdvanced()+renderFinanceiro();
           break;
         case 'comissoes':
           titleEl.textContent = 'Minhas Comissões';
@@ -1893,7 +1885,7 @@
       docPdf.setFillColor(2, 16, 46);
       docPdf.rect(0, 0, pageW, 34, 'F');
 
-      const logoObj = await loadImageData('./logo.png', 512);
+      const logoObj = await loadImageData('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E', 512);
       if (logoObj) {
         addProportionalImage(docPdf, logoObj, 12, 5, 24, 24);
       }
@@ -2091,7 +2083,7 @@
 
       docPdf.setFillColor(2, 16, 46);
       docPdf.rect(0, 0, pageW, 34, 'F');
-      const logoObj = await loadImageData('./logo.png', 512);
+      const logoObj = await loadImageData('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%2302102e%22/%3E%3Cpath d=%22M15 60L25 39H75L85 60V75H15Z%22 fill=%22none%22 stroke=%22%2300e5ff%22 stroke-width=%225%22/%3E%3Ctext x=%2250%22 y=%2228%22 text-anchor=%22middle%22 fill=%22white%22 font-size=%2218%22 font-family=%22Arial%22 font-weight=%22bold%22%3EMAAF%3C/text%3E%3C/svg%3E', 512);
       if (logoObj) addProportionalImage(docPdf, logoObj, 12, 5, 24, 24);
 
       docPdf.setTextColor(255, 255, 255);
@@ -2466,7 +2458,7 @@
         const prevMap = { nova: 'os-photos-preview', inicio: 'start-photos-preview', fim: 'finish-photos-preview' };
         const btn = document.getElementById(btnMap[mode]);
         const oldTxt = btn?.textContent || '';
-        if (btn) btn.textContent = 'Enviando foto(s) para Cloudinary...';
+        if (btn) btn.textContent = 'Processando fotos...';
 
         try {
           for (const f of files) {
@@ -2480,7 +2472,7 @@
           document.getElementById(prevMap[mode]).innerHTML = arr.map(u =>
             `<img src="${u}" onclick="app.openLightbox('${u}')" class="w-16 h-16 rounded-xl object-cover border ${border} shrink-0 cursor-pointer" />`
           ).join('');
-          toast('Foto(s) salva(s) na Cloudinary!', 'success');
+          toast('Fotos armazenadas localmente!', 'success');
         } catch (err) {
           toast('Erro no upload da foto.', 'error');
         } finally {
@@ -2684,7 +2676,7 @@
 
         const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
 
-        if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        if (false) {
           try {
             await navigator.share({ title: `OS #${os.numeroOs} - ${os.placa}`, text: msg, files: [pdfFile] });
             return;
@@ -2701,7 +2693,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 4000);
 
         if (phone) {
-          window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+          alert('Simulação WhatsApp — nenhuma mensagem enviada:\n'+msg);
           toast('PDF baixado! Basta anexá-lo na conversa aberta do WhatsApp.', 'success');
         } else {
           toast('PDF baixado! (Cliente sem WhatsApp cadastrado.)', 'info');
@@ -2973,6 +2965,28 @@
       }
     };
 
+    function seed(){
+      const now=new Date().toISOString();const day=getLocalDateISO();
+      const clients={c1:{nome:'Carlos Demo',whatsapp:'(00) 90000-1111',pinCliente:'1111'},c2:{nome:'Mariana Demo',whatsapp:'(00) 90000-2222',pinCliente:'2222'},c3:{nome:'Rafael Demo',whatsapp:'(00) 90000-3333',pinCliente:'3333'}};
+      const vehicles={v1:{clienteId:'c1',placa:'DEM1A23',modelo:'Toyota Corolla',cor:'Branco',porte:'M'},v2:{clienteId:'c2',placa:'DEM2B34',modelo:'Jeep Compass',cor:'Preto',porte:'G'},v3:{clienteId:'c3',placa:'DEM3C45',modelo:'Honda Civic',cor:'Prata',porte:'M'}};
+      const orders={};const finance={};
+      for(let i=0;i<12;i++){const n=i%3+1,v=vehicles['v'+n],c=clients['c'+n],status=i<3?['aguardando','em_servico','pronto'][i]:'entregue',valor=85+n*20;orders['o'+i]={...v,veiculoId:'v'+n,clienteNome:c.nome,clienteWhatsapp:c.whatsapp,numeroOs:1001+i,itens:[{nome:'Lavagem premium',preco:valor}],valorTotal:valor,status,lavadorId:'u1',lavadorNome:'Lucas Demo',comissaoPercent:15,valorComissao:valor*.15,checklist:[],fotosEntrada:[],fotosFinal:[],dataEntrada:now,dataInicioLimpeza:i?now:'',dataFimLimpeza:i>1?now:'',dataConclusao:i>2?now:'',pago:i>2,formaPagamento:'PIX'};if(i>2)finance['f'+i]={tipo:'entrada',categoria:'Ordem de Serviço',descricao:'OS #'+(1001+i),valor,formaPagamento:'PIX',data:now,osId:'o'+i};}
+      finance.d1={tipo:'saida',categoria:'Insumos',descricao:'Compra de produtos',valor:180,data:now,formaPagamento:'PIX'};
+      return {config:{geral:{...state.config,nomeEmpresa:companies[company],proximoNumeroOs:1013}},usuarios:{u1:{nome:'Lucas Demo',pin:'2222',comissao:15,ativo:true}},clientes:clients,veiculos:vehicles,ordens_servico:orders,financeiro:finance,agendamentos:{a1:{...vehicles.v1,veiculoId:'v1',clienteNome:clients.c1.nome,clienteWhatsapp:clients.c1.whatsapp,servicoNome:'Lavagem premium',dataHora:day+'T16:00',status:'confirmado',origem:'admin'}},servicos:{s1:{nome:'Lavagem premium',categoria:'Lavagem',precos:{P:65,M:85,G:105,GG:135},ativo:true},s2:{nome:'Polimento técnico',categoria:'Estética',precos:{P:250,M:350,G:450,GG:550},ativo:true}},estoque:{p1:{nome:'Shampoo automotivo',q:12,min:5,un:'L'},p2:{nome:'Cera premium',q:3,min:5,un:'L'},p3:{nome:'Microfibra',q:24,min:10,un:'un'}},resgates:{}};
+    }
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const panel=(t,b)=>`<section class="premium-panel"><h2>${t}</h2>${b}</section>`;
+    const metric=(t,v)=>`<div class="premium-metric"><small>${t}</small><strong>${v}</strong></div>`;
+    const btn=(t,action)=>`<button class="premium-btn" onclick="${action}">${t}</button>`;
+    function renderKanban(){return panel('Pátio • fluxo operacional',`<div class="kanban">${[['aguardando','Aguardando'],['em_servico','Em execução'],['pronto','Pronto'],['entregue','Entregue']].map(([k,t])=>`<div class="lane"><h3>${t} · ${state.ordens.filter(o=>o.status===k).length}</h3>${state.ordens.filter(o=>o.status===k).map(o=>`<button class="car-tile" onclick="app.openDetalhesOs('${o.id}')"><b>${esc(o.modelo)}</b><small>${esc(o.placa)} · OS ${o.numeroOs}</small><span>${fmtBRL(o.valorTotal)}</span></button>`).join('')}</div>`).join('')}</div>`);}
+    function renderAdvanced(){const f=state.financeiro;const a=f.filter(x=>x.tipo==='entrada').reduce((s,x)=>s+Number(x.valor),0),b=f.filter(x=>x.tipo==='saida').reduce((s,x)=>s+Number(x.valor),0);return panel('Gestão financeira • acumulado',`<div class="metrics">${metric('Receitas',fmtBRL(a))}${metric('Despesas',fmtBRL(b))}${metric('Saldo de caixa',fmtBRL(a-b))}</div>${btn('Exportar CSV','premium.csv()')} ${btn('Nova receita','premium.receita()')}`);}
+    function renderPremium(tab){if(tab==='dashboard'){const paid=state.ordens.filter(o=>o.pago);const total=paid.reduce((s,o)=>s+Number(o.valorTotal),0);return `<div class="hero"><small>MAAF SISTEMAS / PREMIUM</small><h1>Seu negócio em alta performance.</h1><p>${esc(state.config.nomeEmpresa)} · Central de gestão automotiva</p>${btn('Nova ordem de serviço','app.openNovaOsModal()')}</div><div class="metrics">${metric('Receita de serviços',fmtBRL(total))}${metric('OS pagas',paid.length)}${metric('Ticket médio',fmtBRL(paid.length?total/paid.length:0))}${metric('No pátio',state.ordens.filter(o=>o.status!=='entregue').length)}</div>${renderAdvanced()}${renderKanban()}`;}
+    if(tab==='estoque')return panel('Produtos e insumos',btn('Novo produto','premium.product()')+Object.entries(store.estoque||{}).map(([id,p])=>`<div class="stock-row"><div><b>${esc(p.nome)}</b><small>${p.q} ${esc(p.un)} · mínimo ${p.min} ${p.q<=p.min?' • REPOSIÇÃO':''}</small></div>${btn('Entrada',`premium.move('${id}',1)`)} ${btn('Saída',`premium.move('${id}',-1)`)}</div>`).join(''));
+    if(tab==='fidelidade')return panel('MAAF Club • 10 serviços = 1 recompensa',state.clientes.map(c=>{const n=state.ordens.filter(o=>o.clienteId===c.id&&o.pago).length-10*(store.resgates?.[c.id]?.n||0);return `<div class="stock-row"><div><b>${esc(c.nome)}</b><small>${n} / 10 serviços</small><progress max="10" value="${n}"></progress></div>${n>=10?btn('Resgatar',`premium.redeem('${c.id}')`):''}</div>`;}).join(''));
+    return panel('Central MAAF • empresas demonstrativas',Object.entries(companies).map(([id,n])=>`<div class="stock-row"><div><b>${n}</b><small>${id===company?'Empresa ativa':'Base local independente'}</small></div>${btn('Acessar',`premium.company('${id}')`)}</div>`).join('')+btn('Restaurar dados desta empresa','premium.reset()'));
+    }
+    window.premium={company(id){localStorage.setItem('maaf_demo_company',id);localStorage.removeItem('maaf_auto_session');location.reload();},reset(){if(confirm('Apagar alterações locais desta empresa?')){localStorage.removeItem(key());location.reload();}},product(){const nome=prompt('Nome do produto');if(!nome)return;const un=prompt('Unidade','un')||'un';const q=Number(prompt('Quantidade inicial','0'));const min=Number(prompt('Estoque mínimo','5'));if(!Number.isFinite(q)||!Number.isFinite(min)||q<0||min<0)return;store.estoque[uid()]={nome,un,q,min};persist();renderCurrentTab();},move(id,sign){const q=Number(prompt('Quantidade','1'));const p=store.estoque[id];if(!Number.isFinite(q)||q<=0||p.q+q*sign<0)return toast('Quantidade inválida','error');p.q+=q*sign;persist();renderCurrentTab();},redeem(id){store.resgates[id]={n:(store.resgates[id]?.n||0)+1};persist();renderCurrentTab();},async receita(){const descricao=prompt('Descrição da receita');if(!descricao)return;const valor=Number(prompt('Valor em reais'));if(!Number.isFinite(valor)||valor<=0)return;await addDoc(collection(db,'financeiro'),{tipo:'entrada',categoria:'Outras receitas',descricao,valor,data:new Date().toISOString(),formaPagamento:'PIX'});},csv(){const rows=[['Data','Tipo','Categoria','Descrição','Valor'],...state.financeiro.map(f=>[f.data,f.tipo,f.categoria,f.descricao,f.valor])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='maaf-financeiro.csv';a.click();}};
+    try{store=JSON.parse(localStorage.getItem(key()))||seed();}catch(e){store=seed();}persist();
     initDatabase();
   </script>
 </body>
