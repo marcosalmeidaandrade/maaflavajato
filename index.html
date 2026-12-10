@@ -42,6 +42,11 @@
     * { -webkit-tap-highlight-color: transparent; }
     body { padding-bottom: env(safe-area-inset-bottom); }
     .safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+    @media (max-width: 767px) {
+      #app-header { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); }
+      #login-screen, #modal-backdrop { padding-top: max(1rem, env(safe-area-inset-top, 0px)); }
+      #toast-container { top: calc(1rem + env(safe-area-inset-top, 0px)); }
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -229,7 +234,7 @@
     <div class="flex-1 md:pl-64 flex flex-col min-h-screen">
 
       <!-- HEADER MOBILE / TOPO -->
-      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <header id="app-header" class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
             <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
@@ -834,7 +839,7 @@
           { id: 'orcamentos', label: 'Orçamentos', icon: 'fa-file-invoice-dollar' },
           { id: 'comercial', label: 'Vendas', icon: 'fa-basket-shopping' },
           { id: 'estoque', label: 'Estoque', icon: 'fa-boxes-stacked' },
-          { id: 'fornecedores', label: 'Fornecedores', icon: 'fa-truck-field' },
+          { id: 'fornecedores', label: 'Fornecedores', mobileLabel: 'Fornec.', icon: 'fa-truck-field' },
           { id: 'convenios', label: 'Convênios', icon: 'fa-building' },
           { id: 'financeiro', label: 'Caixa', icon: 'fa-wallet' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
@@ -868,8 +873,8 @@
 
       mNav.innerHTML = items.map(it => {
         const active = state.currentTab === it.id;
-        return `<button onclick="app.switchTab('${it.id}')" class="min-w-[4rem] flex-1 flex flex-col items-center px-1 py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#0066FF] dark:text-[#00E5FF]' : 'text-slate-400'}">
-          <i class="fa-solid ${it.icon} text-lg mb-0.5"></i><span>${it.label}</span>
+        return `<button onclick="app.switchTab('${it.id}')" aria-label="${it.label}" class="min-w-[4rem] flex-1 flex flex-col items-center px-1 py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#0066FF] dark:text-[#00E5FF]' : 'text-slate-400'}">
+          <i class="fa-solid ${it.icon} text-lg mb-0.5" aria-hidden="true"></i><span>${it.mobileLabel || it.label}</span>
         </button>`;
       }).join('');
     }
@@ -1016,7 +1021,7 @@
         ['Pátio', 'fa-car-side', 'patio'], ['Agenda', 'fa-calendar-days', 'agenda'],
         ['Caixa', 'fa-wallet', 'financeiro'], ['Orçamentos', 'fa-file-invoice-dollar', 'orcamentos'],
         ['Estoque', 'fa-boxes-stacked', 'estoque'], ['Vendas', 'fa-basket-shopping', 'comercial'],
-        ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores']
+        ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores', 'Fornec.']
       ];
       const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5';
       return `
@@ -1093,10 +1098,10 @@
         <section aria-label="Atalhos" class="${panel}">
           <h2 class="text-lg font-extrabold">Acesso rápido</h2>
           <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            ${atalhos.map(([label, icon, tab]) => `
-              <button type="button" onclick="app.switchTab('${tab}')" class="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-xs font-bold hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:text-sm">
+            ${atalhos.map(([label, icon, tab, mobileLabel]) => `
+              <button type="button" aria-label="${label}" onclick="app.switchTab('${tab}')" class="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-xs font-bold hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:text-sm">
                 <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-base text-blue-800 dark:bg-blue-950 dark:text-blue-200"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
-                <span class="break-words">${label}</span>
+                ${mobileLabel ? `<span class="md:hidden">${mobileLabel}</span><span class="hidden break-words md:inline">${label}</span>` : `<span class="break-words">${label}</span>`}
               </button>`).join('')}
           </div>
         </section>`;
