@@ -40,8 +40,16 @@
   </script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
-    body { padding-bottom: env(safe-area-inset-bottom); }
-    .safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+    body {
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-top {
+      padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    }
+    .safe-bottom {
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -65,10 +73,10 @@
 <body class="bg-slate-100 text-slate-900 dark:bg-[#02102E] dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-200">
 
   <!-- TOAST -->
-  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none" style="top: calc(1rem + env(safe-area-inset-top, 0px));"></div>
 
   <!-- LOADING INICIAL -->
-  <div id="loading-screen" class="fixed inset-0 z-[90] bg-[#02102E] flex flex-col items-center justify-center gap-4 text-white">
+  <div id="loading-screen" class="fixed inset-0 z-[90] bg-[#02102E] flex flex-col items-center justify-center gap-4 text-white px-4" style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);">
     <div class="w-24 h-24 rounded-3xl bg-[#0066FF]/15 border border-[#00E5FF]/40 p-2 flex items-center justify-center shadow-lg shadow-[#0066FF]/20 animate-pulse overflow-hidden">
       <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-2xl"
            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
@@ -81,7 +89,7 @@
   </div>
 
   <!-- TELA DE LOGIN MULTI-EMPRESA -->
-  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#02102E] via-slate-950 to-[#002B6B]">
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#02102E] via-slate-950 to-[#002B6B]" style="padding-top: calc(1rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));">
     <div class="w-full max-w-md bg-white dark:bg-slate-900/95 rounded-3xl shadow-2xl border border-slate-200 dark:border-[#0066FF]/30 overflow-hidden">
       <div class="p-6 text-center bg-gradient-to-b from-[#02102E] to-[#003A99] text-white border-b border-[#00E5FF]/20">
         <div class="w-24 h-24 mx-auto rounded-2xl bg-[#02102E] border border-[#00E5FF]/40 p-1.5 flex items-center justify-center mb-3 shadow-lg shadow-[#0066FF]/30 overflow-hidden">
@@ -138,7 +146,6 @@
             </button>
           </div>
 
-          <!-- Form Equipe -->
           <form id="form-login-equipe" onsubmit="app.loginEquipe(event)" class="space-y-4">
             <div>
               <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Selecione o Usuário</label>
@@ -156,7 +163,6 @@
             </button>
           </form>
 
-          <!-- Form Cliente -->
           <form id="form-login-cliente" onsubmit="app.loginCliente(event)" class="hidden space-y-4">
             <div class="p-3.5 rounded-xl bg-brand-50 dark:bg-[#0066FF]/15 border border-brand-200 dark:border-[#00E5FF]/30 text-xs text-slate-700 dark:text-slate-200">
               <i class="fa-solid fa-circle-info text-[#0066FF] dark:text-[#00E5FF] mr-1"></i>
@@ -195,7 +201,7 @@
   <div id="app-shell" class="hidden min-h-screen flex flex-col md:flex-row">
 
     <!-- SIDEBAR DESKTOP -->
-    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-[#04163D] border-r border-slate-200 dark:border-slate-800 z-30 safe-top">
       <div class="p-4 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800">
         <div class="w-11 h-11 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow">
           <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
@@ -209,7 +215,7 @@
         </div>
       </div>
       <nav id="desktop-nav" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
-      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2 safe-bottom">
         <button onclick="app.openMasterModal()" class="w-full py-2 px-3 rounded-xl bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF] text-xs font-bold hover:bg-[#0066FF]/20 transition flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-crown"></i>Master SaaS
         </button>
@@ -227,46 +233,46 @@
     <!-- CONTEÚDO PRINCIPAL -->
     <div class="flex-1 md:pl-64 flex flex-col min-h-screen">
 
-      <!-- HEADER MOBILE / TOPO -->
-      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+      <!-- HEADER MOBILE / TOPO COM SAFE-AREA-INSET-TOP -->
+      <header class="sticky top-0 z-30 bg-white dark:bg-[#04163D] border-b border-slate-200 dark:border-[#0066FF]/25 px-4 pb-3 shadow-sm flex items-center justify-between gap-2" style="padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+          <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/40 p-0.5 flex items-center justify-center shrink-0 overflow-hidden shadow">
             <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
                  onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
             <i class="fa-solid fa-car-side text-[#00E5FF] hidden"></i>
           </div>
           <div class="min-w-0">
-            <h1 id="header-title" class="text-base font-extrabold truncate">Pátio</h1>
-            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Tempo real</p>
+            <h1 id="header-title" class="text-base font-extrabold truncate leading-tight">Pátio</h1>
+            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-300 truncate leading-tight mt-0.5">Tempo real</p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 shrink-0">
           <span id="header-empresa-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF]">
             maaf_padrao
           </span>
           <button onclick="app.openMasterModal()" class="md:hidden w-9 h-9 rounded-xl bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF] flex items-center justify-center" title="Painel Master">
             <i class="fa-solid fa-crown text-xs"></i>
           </button>
-          <button onclick="app.toggleTheme()" class="md:hidden w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
-            <i class="fa-solid fa-circle-half-stroke"></i>
+          <button onclick="app.toggleTheme()" class="md:hidden w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300" title="Tema">
+            <i class="fa-solid fa-circle-half-stroke text-xs"></i>
           </button>
-          <button onclick="app.logout()" class="md:hidden w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center" title="Sair">
-            <i class="fa-solid fa-right-from-bracket"></i>
+          <button onclick="app.logout()" class="md:hidden w-9 h-9 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center" title="Sair">
+            <i class="fa-solid fa-right-from-bracket text-xs"></i>
           </button>
         </div>
       </header>
 
       <!-- ÁREA DINÂMICA DAS ABAS -->
-      <main id="main-content" class="flex-1 p-4 pb-24 md:pb-8 max-w-6xl w-full mx-auto space-y-5"></main>
+      <main id="main-content" class="flex-1 px-4 pt-4 pb-28 md:pt-5 md:pb-8 max-w-6xl w-full mx-auto space-y-5"></main>
 
       <!-- MENU INFERIOR MOBILE -->
-      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 safe-bottom flex justify-around"></nav>
+      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-[#04163D] border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 safe-bottom flex justify-around shadow-lg"></nav>
     </div>
   </div>
 
   <!-- MODAL GENÉRICO -->
-  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-    <div id="modal-box" class="w-full sm:max-w-xl bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" style="padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);">
+    <div id="modal-box" class="w-full sm:max-w-xl bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
         <h3 id="modal-title" class="text-base font-extrabold">Modal</h3>
         <button onclick="app.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white">
@@ -278,8 +284,8 @@
   </div>
 
   <!-- LIGHTBOX DE FOTO -->
-  <div id="lightbox" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4">
-    <img id="lightbox-img" src="" alt="Foto" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain" />
+  <div id="lightbox" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4" style="padding-top: calc(1rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));">
+    <img id="lightbox-img" src="" alt="Foto" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain" />
   </div>
 
   <!-- ÁREA DE IMPRESSÃO -->
@@ -292,9 +298,6 @@
       getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // =========================================================================
-    // CONFIGURAÇÕES OFICIAIS (FIREBASE + CLOUDINARY + MASTER SAAS)
-    // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDZ2-BGLFWV_tckN9JPLb8ET4pwYggi4WI",
       authDomain: "maaflavajato.firebaseapp.com",
@@ -325,9 +328,6 @@
         .replace(/^_+|_+$/g, "");
     }
 
-    // =========================================================================
-    // UTILITÁRIOS DE DATA E TEMPO
-    // =========================================================================
     const getLocalDateISO = (d = new Date()) => {
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -363,18 +363,15 @@
       return `${h}h ${m}min`;
     }
 
-    // =========================================================================
-    // ESTADO GLOBAL MULTI-EMPRESA
-    // =========================================================================
     const state = {
-      session: null, // { role: 'admin'|'lavador'|'cliente', empresaId, id, nome, comissao? }
+      session: null,
       currentTab: 'patio',
       patioFilter: 'ativos',
       searchClientes: '',
       financeiroDate: getLocalDateISO(),
       selectedEmpresaId: DEFAULT_EMPRESA_ID,
       masterAuthenticated: false,
-      empresas: [], // Coleção global 'empresas'
+      empresas: [],
       empresaAtual: {
         empresaId: DEFAULT_EMPRESA_ID,
         nomeEmpresa: 'MAAF Lava Jato',
@@ -385,7 +382,6 @@
         ativo: true,
         motivoSuspensao: ''
       },
-      // Dados isolados da empresa selecionada (via empresaId)
       usuarios: [],
       clientes: [],
       veiculos: [],
@@ -398,7 +394,6 @@
       tempFinishPhotos: []
     };
 
-    // Armazenamento bruto por coleção para filtrar com segurança por empresaId
     const rawCollections = {
       usuarios: [],
       clientes: [],
@@ -544,9 +539,6 @@
       docPdf.addImage(imgObj.dataUrl, 'JPEG', offsetX, offsetY, drawW, drawH, undefined, 'MEDIUM');
     }
 
-    // =========================================================================
-    // ISOLAMENTO POR empresaId E SEED INICIAL
-    // =========================================================================
     function applyEmpresaFilterToState() {
       const eid = state.selectedEmpresaId || DEFAULT_EMPRESA_ID;
       const empDoc = state.empresas.find(e => e.id === eid || e.empresaId === eid);
@@ -575,7 +567,6 @@
         };
       }
 
-      // Filtra estritamente por empresaId
       state.usuarios = rawCollections.usuarios
         .filter(u => u.empresaId === eid)
         .sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
@@ -606,7 +597,6 @@
       updateEmpresaLoginUI();
       populateLoginUsers();
 
-      // Se a sessão ativa pertencer a uma empresa que foi suspensa, força saída e bloqueia
       if (state.session && state.session.empresaId === eid && !state.empresaAtual.ativo) {
         toast('Acesso da empresa suspenso pelo administrador SaaS.', 'error');
         window.app.logout();
@@ -673,19 +663,14 @@
       }
     }
 
-    // =========================================================================
-    // INICIALIZAÇÃO DO BANCO E LISTENERS EM TEMPO REAL
-    // =========================================================================
     async function initDatabase() {
       try {
-        // Verifica parâmetro ?empresa= na URL ou última empresa salva
         const params = new URLSearchParams(window.location.search);
         const urlEmpresa = slugifyEmpresa(params.get('empresa'));
         const savedEmpresa = slugifyEmpresa(localStorage.getItem('maaf_auto_last_empresa'));
         state.selectedEmpresaId = urlEmpresa || savedEmpresa || DEFAULT_EMPRESA_ID;
         localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
 
-        // Garante existência da empresa padrão 'maaf_padrao' caso coleção esteja vazia
         const padraoRef = doc(db, 'empresas', DEFAULT_EMPRESA_ID);
         const padraoSnap = await getDoc(padraoRef);
         if (!padraoSnap.exists()) {
@@ -702,12 +687,10 @@
           });
         }
 
-        // Listener global de empresas
         onSnapshot(collection(db, 'empresas'), async (snap) => {
           state.empresas = snap.docs.map(d => ({ id: d.id, empresaId: d.data().empresaId || d.id, ...d.data() }))
             .sort((a,b) => (a.nomeEmpresa || '').localeCompare(b.nomeEmpresa || ''));
 
-          // Se a empresa selecionada na URL não existir ainda, mantém padrão ativa
           if (!state.empresas.some(e => (e.empresaId || e.id) === state.selectedEmpresaId) && state.empresas.length > 0) {
             if (!urlEmpresa) {
               state.selectedEmpresaId = state.empresas[0].empresaId || state.empresas[0].id;
@@ -716,7 +699,6 @@
           applyEmpresaFilterToState();
         });
 
-        // Listeners das demais coleções filtradas estritamente por empresaId
         const bindFilteredCollection = (rawKey, colName) => {
           onSnapshot(collection(db, colName), (snap) => {
             rawCollections[rawKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -801,9 +783,6 @@
       renderCurrentTab();
     }
 
-    // =========================================================================
-    // NAVEGAÇÃO POR PERFIL
-    // =========================================================================
     function getNavItems() {
       const r = state.session?.role;
       if (r === 'admin') {
@@ -849,9 +828,6 @@
       }).join('');
     }
 
-    // =========================================================================
-    // RENDERIZAÇÃO DAS TELAS
-    // =========================================================================
     function renderCurrentTab() {
       if (!state.session) return;
       renderNavigation();
@@ -908,9 +884,6 @@
       }
     }
 
-    // -------------------------------------------------------------------------
-    // TELA 1: PÁTIO
-    // -------------------------------------------------------------------------
     function renderPatio() {
       const isAdmin = state.session.role === 'admin';
       const hojeYmd = getLocalDateISO();
@@ -1061,9 +1034,6 @@
       `;
     }
 
-    // -------------------------------------------------------------------------
-    // TELA 2: AGENDA
-    // -------------------------------------------------------------------------
     function renderAgenda() {
       const pendentes = state.agendamentos.filter(a => a.status === 'pendente' || a.status === 'confirmado');
       return `
@@ -1109,9 +1079,6 @@
       `;
     }
 
-    // -------------------------------------------------------------------------
-    // TELA 3: CLIENTES & MÚLTIPLOS VEÍCULOS (1 PARA N)
-    // -------------------------------------------------------------------------
     function renderClientes() {
       const q = (state.searchClientes || '').toLowerCase();
       const filtrados = state.clientes.filter(c => {
@@ -1192,9 +1159,6 @@
       `;
     }
 
-    // -------------------------------------------------------------------------
-    // TELA 4: FINANCEIRO & FECHAMENTO DIÁRIO EM PDF
-    // -------------------------------------------------------------------------
     function renderFinanceiro() {
       const targetDate = state.financeiroDate || getLocalDateISO();
       const movsDia = state.financeiro.filter(f => isSameLocalDate(f.data, targetDate));
@@ -1337,9 +1301,6 @@
       `;
     }
 
-    // -------------------------------------------------------------------------
-    // TELA 5: CONFIGURAÇÕES (ADMIN DA EMPRESA)
-    // -------------------------------------------------------------------------
     function renderConfig() {
       return `
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
@@ -1421,9 +1382,6 @@
       `;
     }
 
-    // -------------------------------------------------------------------------
-    // ÁREA DO CLIENTE
-    // -------------------------------------------------------------------------
     function renderClienteHome() {
       const cid = state.session.id;
       const meusVeiculos = state.veiculos.filter(v => v.clienteId === cid);
@@ -1587,9 +1545,6 @@
       `;
     }
 
-    // =========================================================================
-    // PAINEL MASTER MAAF SISTEMAS (GESTÃO DE EMPRESAS / ATIVO & SUSPENSÃO)
-    // =========================================================================
     function openMasterModal() {
       if (!state.masterAuthenticated) {
         openModal('Acesso Master — MAAF Sistemas', `
@@ -1622,7 +1577,6 @@
 
       body.innerHTML = `
         <div class="space-y-5">
-          <!-- Cadastrar Nova Empresa -->
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
             <h4 class="text-xs font-extrabold uppercase text-[#0066FF] dark:text-[#00E5FF]">
               <i class="fa-solid fa-plus-circle mr-1"></i>Cadastrar Nova Empresa
@@ -1664,7 +1618,6 @@
             </form>
           </div>
 
-          <!-- Lista de Empresas Cadastradas -->
           <div class="space-y-2.5">
             <h4 class="text-xs font-extrabold uppercase text-slate-400">Empresas Cadastradas (${state.empresas.length})</h4>
             ${state.empresas.map(emp => {
@@ -1703,7 +1656,6 @@
             }).join('')}
           </div>
 
-          <!-- Alterar PIN Master -->
           <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <span class="text-[11px] text-slate-500">Alterar PIN Master local:</span>
             <div class="flex gap-1.5">
@@ -1715,9 +1667,6 @@
       `;
     }
 
-    // =========================================================================
-    // MODAIS OPERACIONAIS
-    // =========================================================================
     function openModal(title, html) {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = html;
@@ -2232,9 +2181,6 @@
       `);
     }
 
-    // =========================================================================
-    // GERADORES DE PDF (FOTOS PROPORCIONAIS EM ALTA QUALIDADE)
-    // =========================================================================
     let pendingPlacaMatch = null;
 
     async function buildOsPdfBlob(os) {
@@ -2573,9 +2519,6 @@
       return docPdf;
     }
 
-    // =========================================================================
-    // API GLOBAL EXPOSTA NO WINDOW (app.*)
-    // =========================================================================
     window.app = {
       maskPhone,
       closeModal,
@@ -2597,7 +2540,6 @@
         localStorage.setItem('maaf_auto_theme', isDark ? 'dark' : 'light');
       },
 
-      // --- Seleção de Empresa na Tela de Login ---
       onEmpresaSelectChange(eid) {
         state.selectedEmpresaId = eid || DEFAULT_EMPRESA_ID;
         localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
@@ -2630,7 +2572,6 @@
         toast(`Empresa "${found.nomeEmpresa}" carregada!`, 'success');
       },
 
-      // --- Painel Master SaaS ---
       autenticarMaster(e) {
         e.preventDefault();
         const pin = onlyDigits(document.getElementById('master-pin-input').value);
@@ -2735,7 +2676,6 @@
         toast('PIN Master atualizado neste navegador!', 'success');
       },
 
-      // --- Login por Perfil dentro da Empresa Ativa ---
       setLoginMode(mode) {
         const eqTab = document.getElementById('tab-login-equipe');
         const clTab = document.getElementById('tab-login-cliente');
