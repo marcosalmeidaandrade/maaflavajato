@@ -993,8 +993,19 @@
           </div>` : ''}
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="relative min-w-0 flex-1">
+              <label for="patio-search" class="sr-only">Buscar por placa ou nome do cliente</label>
+              <i aria-hidden="true" class="fa-solid fa-magnifying-glass pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm text-slate-500"></i>
+              <input id="patio-search" type="search" placeholder="Buscar por placa ou cliente"
+                class="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/25 dark:border-slate-700 dark:bg-slate-950" />
+            </div>
+            <button type="button" onclick="app.openNovaOsModal()" class="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-5 text-sm font-bold text-white hover:bg-[#0055D4]">
+              <i aria-hidden="true" class="fa-solid fa-plus"></i> Nova OS
+            </button>
+          </div>
+          <div role="group" aria-label="Filtrar fila do pátio" class="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             ${[
               ['ativos', `No Pátio (${ativos.length})`],
               ['aguardando', `Aguardando (${aguardando.length})`],
@@ -1002,19 +1013,11 @@
               ['pronto', `Prontos (${prontos.length})`],
               ['entregues', `Entregues Hoje (${entreguesHoje.length})`]
             ].map(([k, lbl]) => `
-              <button onclick="app.setPatioFilter('${k}')" class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${state.patioFilter === k ? 'bg-[#0066FF] text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">${lbl}</button>
+              <button type="button" aria-pressed="${state.patioFilter === k}" onclick="app.setPatioFilter('${k}')" class="min-h-9 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold transition ${state.patioFilter === k ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}">${lbl}</button>
             `).join('')}
           </div>
-          <button onclick="app.openNovaOsModal()" class="px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shadow-lg shadow-[#0066FF]/25 flex items-center gap-2">
-            <i class="fa-solid fa-plus"></i> Nova Entrada (OS)
-          </button>
         </div>
 
-        <label for="patio-search" class="block text-sm font-semibold">
-          Buscar por placa ou nome do cliente
-          <input id="patio-search" type="search" placeholder="Ex.: ABC1D23 ou Maria"
-            class="mt-1 block w-full max-w-md rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
-        </label>
         <p id="patio-search-empty" role="status" hidden class="py-4 text-center text-sm text-slate-500">
           Nenhum veículo encontrado nesta fila.
         </p>
@@ -1036,16 +1039,21 @@
               return `
                 <div data-patio-order class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
                   <div>
-                    <div class="flex items-start justify-between gap-2">
-                      <div>
-                        <span class="text-[11px] font-bold text-slate-400">OS #${os.numeroOs}</span>
-                        <h3 class="text-base font-extrabold flex items-center gap-2">
-                          <span data-patio-plate class="px-2 py-0.5 rounded-md bg-[#02102E] text-white dark:bg-slate-100 dark:text-[#02102E] text-xs font-mono tracking-wider">${os.placa}</span>
-                          <span>${os.modelo}</span>
+                    <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                      <div class="min-w-0">
+                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">OS #${os.numeroOs}</span>
+                        <h3 class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-bold">
+                          <span data-patio-plate class="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xl font-extrabold tracking-wide text-slate-950 dark:bg-slate-800 dark:text-white">${os.placa}</span>
+                          <span class="break-words">${os.modelo}</span>
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span data-patio-customer>${os.clienteNome}</span> • ${os.cor || 'Cor N/I'} • Porte ${os.porte}</p>
                       </div>
-                      <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}">${st.txt}</span>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="rounded-full px-2.5 py-1 text-[11px] font-bold ${st.cls}">${st.txt}</span>
+                        ${Number.isFinite(previsao) ? `<span class="rounded-lg px-2 py-1 text-[11px] font-semibold ${prazoVencido ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
+                          ${prazoVencido ? 'Prazo vencido' : 'Previsão de entrega'} · ${fmtDate(os.previsaoEntrega)}
+                        </span>` : ''}
+                      </div>
                     </div>
 
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
@@ -1053,9 +1061,6 @@
                     </div>
 
                     <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      ${Number.isFinite(previsao) ? `<span class="px-2 py-0.5 rounded font-semibold ${prazoVencido ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-slate-100 dark:bg-slate-800'}">
-                        ${prazoVencido ? 'Prazo vencido' : 'Previsão de entrega'} · ${fmtDate(os.previsaoEntrega)}
-                      </span>` : ''}
                       ${os.dataInicioLimpeza ? `<span class="px-2 py-0.5 rounded bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF] font-semibold"><i class="fa-solid fa-play mr-1 text-[9px]"></i>Início: ${fmtTime(os.dataInicioLimpeza)}</span>` : ''}
                       ${os.dataFimLimpeza ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"><i class="fa-solid fa-flag-checkered mr-1 text-[9px]"></i>Fim: ${fmtTime(os.dataFimLimpeza)}</span>` : ''}
                       ${duracao ? `<span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-300 font-bold"><i class="fa-regular fa-clock mr-1"></i>${os.dataFimLimpeza ? `Tempo total: ${duracao}` : `Decorrido: ${duracao}`}</span>` : ''}
@@ -1788,17 +1793,17 @@
 
       openModal(`Nova Entrada / OS — ${state.empresaAtual.nomeEmpresa}`, `
         <form onsubmit="app.saveNovaOs(event)" class="space-y-4">
-          <div class="p-4 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30 space-y-2.5">
-            <label for="os-placa" class="block text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] uppercase">1. Digite a Placa do Veículo *</label>
+          <div class="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-slate-700 dark:bg-slate-900">
+            <label for="os-placa" class="block text-sm font-bold text-slate-900 dark:text-slate-100">1. Placa do veículo *</label>
             <div class="flex gap-2">
               <input id="os-placa" type="text" autocomplete="off" aria-describedby="os-placa-hint" value="${preV?.placa || ''}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
-                class="flex-1 px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-lg font-mono font-extrabold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
+                class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 font-mono text-base font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:border-slate-700 dark:bg-slate-950 sm:px-4 sm:text-lg" />
               <button type="button" onclick="app.verificarPlacaBtn()" class="px-4 py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shrink-0">
                 <i class="fa-solid fa-magnifying-glass mr-1"></i>Buscar
               </button>
             </div>
             <div id="os-placa-sugestoes" role="group" aria-label="Sugestões de placas" hidden
-              class="max-h-44 space-y-1 overflow-y-auto rounded-xl bg-white p-1 dark:bg-slate-900"></div>
+              class="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-950"></div>
             <p id="os-placa-hint" class="text-[11px] text-slate-500 dark:text-slate-400">Busca na base da empresa <strong>${state.empresaAtual.empresaId}</strong>.</p>
           </div>
 
