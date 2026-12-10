@@ -816,6 +816,7 @@
           { id: 'agenda', label: 'Agenda', icon: 'fa-calendar-days' },
           { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
           { id: 'orcamentos', label: 'Orçamentos', icon: 'fa-file-invoice-dollar' },
+          { id: 'comercial', label: 'Vendas', icon: 'fa-basket-shopping' },
           { id: 'financeiro', label: 'Caixa', icon: 'fa-wallet' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
         ];
@@ -885,6 +886,12 @@
           titleEl.textContent = 'Orçamentos';
           subEl.textContent = 'Propostas de serviços e conversão em OS';
           main.innerHTML = renderOrcamentos();
+          break;
+        case 'comercial':
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Vendas e Estoque';
+          subEl.textContent = 'Pacotes, assinaturas e produtos físicos';
+          main.innerHTML = renderComercial();
           break;
         case 'financeiro':
           titleEl.textContent = 'Financeiro & Fechamento';
@@ -982,6 +989,206 @@
             </article>
           `).join('')}
         </div>`;
+    }
+
+    const comercial = { items: [], loading: false, error: false, request: 0 };
+    const commerceInput = 'mt-1 block w-full rounded-xl bg-slate-100 p-2.5 text-sm dark:bg-slate-800';
+    const commerceAction = 'rounded-lg bg-[#0066FF] px-3 py-2 text-xs font-bold text-white disabled:opacity-50';
+    const paymentMethods = ['PIX', 'Cartão de Crédito', 'Cartão de Débito', 'Dinheiro'];
+    const paymentOptions = paymentMethods.map(method => `<option>${method}</option>`).join('');
+    const cents = value => Math.round(Number(value) * 100);
+    const commerceDoc = () => doc(collection(db, 'comercial'));
+    const cashDoc = () => doc(collection(db, 'financeiro'));
+    const commerceRef = id => doc(db, 'comercial', id);
+    const commerceQuery = empresaId => query(collection(db, 'comercial'), where('empresaId', '==', empresaId));
+
+    async function carregarComercial() {
+      if (state.session?.role !== 'admin' || state.currentTab !== 'comercial') return;
+      const session = state.session;
+      const empresaId = state.empresaAtual.empresaId;
+      const request = ++comercial.request;
+      Object.assign(comercial, { items: [], loading: true, error: false });
+      renderCurrentTab();
+      try {
+        const snap = await getDocs(commerceQuery(empresaId));
+        if (comercial.request !== request || state.session !== session || state.empresaAtual.empresaId !== empresaId) return;
+        comercial.items = snap.docs.map(item => ({ ...item.data(), id: item.id }));
+      } catch (error) {
+        if (comercial.request !== request || state.session !== session) return;
+        comercial.error = true;
+        console.error(error);
+      }
+      comercial.loading = false;
+      if (state.currentTab === 'comercial') renderCurrentTab();
+    }
+
+    function renderComercial() {
+      const produtos = comercial.items.filter(item => item.tipo === 'produto').sort((a, b) => a.nome.localeCompare(b.nome));
+      const pacotes = comercial.items.filter(item => item.tipo === 'pacote').sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+      const movimentos = comercial.items.filter(item => item.tipo === 'movimento').sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)).slice(0, 15);
+      const panel = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
+      return `
+        <button type="button" class="${commerceAction}" onclick="app.reloadComercial()">Atualizar</button>
+        ${comercial.loading ? '<p role="status">Carregando vendas e estoque…</p>' : ''}
+        ${comercial.error ? '<p role="alert">Erro ao carregar o módulo. Tente atualizar.</p>' : ''}
+        <section class="${panel}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-extrabold">Pacotes e assinaturas</h2>
+            <button type="button" class="${commerceAction}" onclick="app.openComercialModal('pacote')">Registrar venda</button>
+          </div>
+          ${pacotes.map(p => `
+            <article class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div>
+                <p class="text-sm font-bold">${escapeHtml(p.clienteNome)} · ${escapeHtml(p.servicoNome)}</p>
+                <p class="text-xs text-slate-500">${p.modalidade === 'assinatura' ? 'Assinatura' : 'Pacote'} · ${fmtBRL(p.valor)} · ${p.validade ? 'Validade ' + escapeHtml(fmtDateOnlyBR(p.validade)) : 'Sem vencimento'}</p>
+              </div>
+              <div class="text-right">
+                <strong class="block text-sm ${p.validade && p.validade < getLocalDateISO() ? 'text-red-600' : 'text-blue-600 dark:text-blue-300'}">${p.saldo} de ${p.quantidade} disponíveis</strong>
+                ${p.validade && p.validade < getLocalDateISO() ? '<span class="text-xs text-red-600">Vencido</span>' : ''}
+                ${p.modalidade === 'assinatura' ? `<button type="button" class="${commerceAction} mt-1" data-id="${escapeHtml(p.id)}" onclick="app.openComercialModal('pacote', this.dataset.id)">Novo ciclo</button>` : ''}
+              </div>
+            </article>`).join('') || '<p class="text-sm text-slate-500">Nenhuma venda de pacote ou assinatura.</p>'}
+        </section>
+        <section class="${panel}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-extrabold">Produtos físicos</h2>
+            <button type="button" class="${commerceAction}" onclick="app.openComercialModal('produto')">Cadastrar produto</button>
+          </div>
+          ${produtos.map(p => `
+            <article class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+              <div>
+                <p class="text-sm font-bold">${escapeHtml(p.nome)} · ${fmtBRL(p.preco)}</p>
+                <p class="text-xs ${p.estoque <= p.minimo ? 'font-bold text-amber-700 dark:text-amber-300' : 'text-slate-500'}">Estoque ${p.estoque} · Mínimo ${p.minimo}${p.estoque <= p.minimo ? ' · Estoque baixo' : ''}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="${commerceAction}" data-id="${escapeHtml(p.id)}" onclick="app.openComercialModal('estoque', this.dataset.id)">Movimentar</button>
+                <button type="button" class="${commerceAction}" data-id="${escapeHtml(p.id)}" onclick="app.openComercialModal('venda', this.dataset.id)" ${p.estoque <= 0 ? 'disabled' : ''}>Vender</button>
+              </div>
+            </article>`).join('') || '<p class="text-sm text-slate-500">Nenhum produto cadastrado.</p>'}
+        </section>
+        <section class="${panel}">
+          <h2 class="font-extrabold">Movimentações recentes</h2>
+          ${movimentos.map(m => `<p class="border-t border-slate-200 pt-2 text-sm dark:border-slate-800">${escapeHtml(m.descricao)} <span class="block text-xs text-slate-500">${fmtDate(m.criadoEm)}</span></p>`).join('') || '<p class="text-sm text-slate-500">Nenhuma movimentação registrada.</p>'}
+        </section>`;
+    }
+
+    function openComercialModal(tipo, id = '') {
+      if (state.session?.role !== 'admin') return;
+      const record = comercial.items.find(item => item.id === id && item.empresaId === state.empresaAtual.empresaId);
+      const ciclo = tipo === 'pacote' && record?.tipo === 'pacote' ? record : null;
+      const field = (name, label, attrs) => `<label class="block text-sm font-bold">${label}<input name="${name}" class="${commerceInput}" ${attrs} /></label>`;
+      const select = (name, label, options) => `<label class="block text-sm font-bold">${label}<select name="${name}" class="${commerceInput}" required>${options}</select></label>`;
+      const options = (items, selected) => items.map(item => `<option value="${escapeHtml(item.id)}" ${item.id === selected ? 'selected' : ''}>${escapeHtml(item.nome)}</option>`).join('');
+      const pagamento = select('pagamento', 'Forma de pagamento', paymentOptions);
+      const quantity = field('quantidade', 'Quantidade', `type="number" min="1" step="1" value="${ciclo?.quantidade || 1}" required`);
+      let title;
+      let body;
+      if (tipo === 'pacote') {
+        if (!state.clientes.length || !state.servicos.length) return toast('Cadastre clientes e serviços para registrar a venda.', 'error');
+        title = ciclo ? 'Novo ciclo de assinatura' : 'Venda de pacote ou assinatura';
+        body = [
+          select('modalidade', 'Modalidade', `<option value="pacote">Pacote</option><option value="assinatura" ${ciclo ? 'selected' : ''}>Assinatura</option>`),
+          select('cliente', 'Cliente', '<option value="">Selecione</option>' + options(state.clientes, ciclo?.clienteId)),
+          select('servico', 'Serviço coberto', '<option value="">Selecione</option>' + options(state.servicos, ciclo?.servicoId)),
+          quantity,
+          field('preco', 'Valor total da venda (R$)', `type="number" min="0.01" step="0.01" ${ciclo ? `value="${Number(ciclo.valor)}"` : ''} required`),
+          field('validade', 'Validade (obrigatória na assinatura)', `type="date" min="${getLocalDateISO()}"`),
+          pagamento
+        ].join('');
+      } else if (tipo === 'produto') {
+        title = 'Cadastrar produto';
+        body = field('nome', 'Nome do produto', 'maxlength="100" required')
+          + field('preco', 'Preço de venda unitário (R$)', 'type="number" min="0.01" step="0.01" required')
+          + field('quantidade', 'Estoque inicial', 'type="number" min="0" step="1" value="0" required')
+          + field('minimo', 'Estoque mínimo', 'type="number" min="0" step="1" value="0" required');
+      } else if (record?.tipo === 'produto' && ['estoque', 'venda'].includes(tipo)) {
+        title = tipo === 'estoque' ? 'Movimentar estoque' : 'Vender produto';
+        body = `<p class="text-sm font-bold">${escapeHtml(record.nome)} · Estoque ${record.estoque} · ${fmtBRL(record.preco)} por unidade</p>` + quantity
+          + (tipo === 'estoque'
+            ? select('sentido', 'Movimentação', '<option value="entrada">Entrada</option><option value="saida">Saída</option>')
+              + field('motivo', 'Motivo', 'maxlength="150" required')
+            : pagamento);
+      } else return;
+      openModal(title, `<form class="space-y-3" data-tipo="${tipo}" data-id="${escapeHtml(id)}" onsubmit="app.salvarComercial(event)">
+        ${body}<button type="submit" class="${commerceAction} w-full">Confirmar</button></form>`);
+    }
+
+    async function salvarComercial(event) {
+      event.preventDefault();
+      if (state.session?.role !== 'admin') return;
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      const { tipo, id } = form.dataset;
+      const empresaId = state.empresaAtual.empresaId;
+      const values = new FormData(form);
+      const quantidade = Number(values.get('quantidade'));
+      const preco = cents(values.get('preco')) / 100;
+      const formaPagamento = values.get('pagamento');
+      if (!Number.isSafeInteger(quantidade) || quantidade < (tipo === 'produto' ? 0 : 1)) return toast('Informe uma quantidade válida.', 'error');
+      if (['pacote', 'venda'].includes(tipo) && !paymentMethods.includes(formaPagamento)) return toast('Selecione a forma de pagamento.', 'error');
+      if (['pacote', 'produto'].includes(tipo) && (!Number.isSafeInteger(cents(preco)) || preco <= 0)) return toast('Informe um valor válido.', 'error');
+
+      const criadoEm = new Date().toISOString();
+      const registro = { empresaId, criadoEm };
+      const movimento = commerceDoc();
+      const novo = commerceDoc();
+      const caixa = cashDoc();
+      button.disabled = true;
+      try {
+        if (tipo === 'pacote') {
+          const cliente = state.clientes.find(c => c.id === values.get('cliente'));
+          const servico = state.servicos.find(s => s.id === values.get('servico'));
+          const modalidade = values.get('modalidade');
+          const validade = values.get('validade');
+          if (!cliente || !servico || !['pacote', 'assinatura'].includes(modalidade)
+              || (modalidade === 'assinatura' && !validade) || (validade && validade < getLocalDateISO())) {
+            return toast('Confira o cliente, o serviço e a validade da venda.', 'error');
+          }
+          const categoria = modalidade === 'assinatura' ? 'Assinatura de serviços' : 'Pacote de serviços';
+          const descricao = `${categoria} · ${cliente.nome} · ${servico.nome} × ${quantidade}`;
+          await runTransaction(db, async transaction => {
+            transaction.set(novo, { ...registro, tipo: 'pacote', modalidade, clienteId: cliente.id, clienteNome: cliente.nome,
+              servicoId: servico.id, servicoNome: servico.nome, validade, quantidade, saldo: quantidade, valor: preco });
+            transaction.set(movimento, { ...registro, tipo: 'movimento', descricao, pacoteId: novo.id });
+            transaction.set(caixa, { empresaId, data: criadoEm, tipo: 'entrada', categoria, descricao, valor: preco, formaPagamento, pacoteId: novo.id });
+          });
+        } else if (tipo === 'produto') {
+          const nome = String(values.get('nome') || '').trim();
+          const minimo = Number(values.get('minimo'));
+          if (!nome || !Number.isSafeInteger(minimo) || minimo < 0) return toast('Informe o produto e o estoque mínimo.', 'error');
+          await runTransaction(db, async transaction => {
+            transaction.set(novo, { ...registro, tipo: 'produto', nome, preco, estoque: quantidade, minimo });
+            if (quantidade) transaction.set(movimento, { ...registro, tipo: 'movimento', produtoId: novo.id, quantidade, descricao: `Estoque inicial · ${nome} · +${quantidade}` });
+          });
+        } else if (['venda', 'estoque'].includes(tipo) && id) {
+          const venda = tipo === 'venda';
+          const sentido = venda ? 'saida' : values.get('sentido');
+          const motivo = String(values.get('motivo') || '').trim();
+          if (!['entrada', 'saida'].includes(sentido) || (!venda && !motivo)) return toast('Informe o tipo e o motivo da movimentação.', 'error');
+          const delta = sentido === 'entrada' ? quantidade : -quantidade;
+          const produtoRef = commerceRef(id);
+          await runTransaction(db, async transaction => {
+            const produto = (await transaction.get(produtoRef)).data();
+            if (produto?.empresaId !== empresaId || produto.tipo !== 'produto') throw new Error('Produto indisponível.');
+            const estoque = produto.estoque + delta;
+            if (!Number.isSafeInteger(estoque) || estoque < 0) throw new Error('Estoque insuficiente para essa quantidade.');
+            const descricao = venda ? `Venda · ${produto.nome} × ${quantidade}` : `${sentido === 'entrada' ? 'Entrada' : 'Saída'} · ${produto.nome} × ${quantidade} · ${motivo}`;
+            transaction.update(produtoRef, { estoque });
+            transaction.set(movimento, { ...registro, tipo: 'movimento', produtoId: id, quantidade: delta, descricao });
+            if (venda) transaction.set(caixa, { empresaId, data: criadoEm, tipo: 'entrada', categoria: 'Venda de produto',
+              descricao, valor: (cents(produto.preco) * quantidade) / 100, formaPagamento, produtoId: id });
+          });
+        } else return;
+        if (form.isConnected) closeModal();
+        toast('Registro concluído.', 'success');
+        await carregarComercial();
+      } catch (error) {
+        console.error(error);
+        toast(error.message === 'Estoque insuficiente para essa quantidade.' ? error.message : 'Não foi possível salvar o registro.', 'error');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     function mountPatio(main) {
@@ -2173,15 +2380,21 @@
       `);
     }
 
-    function openFinalizarOsModal(osId) {
+    async function openFinalizarOsModal(osId) {
       const os = state.ordens.find(o => o.id === osId);
-      if (!os) return;
+      if (!os || state.session?.role !== 'admin') return;
       openModal(`Receber OS #${os.numeroOs}`, `
         <form onsubmit="app.finalizarOs(event, '${os.id}')" class="space-y-4">
           <div class="p-4 rounded-2xl bg-emerald-500/10 text-center">
             <p class="text-xs text-slate-500">Valor a Receber (${os.placa})</p>
-            <p class="text-3xl font-extrabold text-emerald-500 mt-1">${fmtBRL(os.valorTotal)}</p>
+            <p id="fin-os-valor" class="text-3xl font-extrabold text-emerald-500 mt-1">${fmtBRL(os.valorTotal)}</p>
           </div>
+          <div id="fin-os-pacote-area" hidden>
+            <label class="block text-xs font-bold text-slate-500">Usar um crédito de pacote ou assinatura
+              <select name="pacote" class="${commerceInput}"><option value="">Sem usar crédito</option></select>
+            </label>
+          </div>
+          <p id="fin-os-pacote-status" role="status" class="text-xs text-slate-500"></p>
           <div>
             <label class="text-xs font-bold text-slate-500">Forma de Pagamento</label>
             <select id="fin-os-forma" class="w-full mt-1 px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">
@@ -2196,6 +2409,37 @@
           </button>
         </form>
       `);
+      if (!os.clienteId || !(os.itens || []).length) return;
+      const area = document.getElementById('fin-os-pacote-area');
+      const situacao = document.getElementById('fin-os-pacote-status');
+      const select = area.querySelector('select');
+      const total = document.getElementById('fin-os-valor');
+      const pagamento = document.getElementById('fin-os-forma');
+      situacao.textContent = 'Consultando créditos do cliente…';
+      try {
+        const snap = await getDocs(query(collection(db, 'comercial'),
+          where('empresaId', '==', os.empresaId), where('tipo', '==', 'pacote'), where('clienteId', '==', os.clienteId)));
+        if (!area.isConnected || state.session?.role !== 'admin' || state.empresaAtual.empresaId !== os.empresaId) return;
+        const descontos = new Map();
+        for (const item of snap.docs) {
+          const pacote = item.data();
+          const servico = os.itens.find(s => s.id === pacote.servicoId);
+          if (!servico || pacote.saldo < 1 || (pacote.validade && pacote.validade < getLocalDateISO())) continue;
+          descontos.set(item.id, Math.max(0, cents(servico.preco)));
+          const validade = pacote.validade ? ` · até ${fmtDateOnlyBR(pacote.validade)}` : '';
+          select.add(new Option(`${pacote.servicoNome} · ${pacote.saldo} restante(s)${validade}`, item.id));
+        }
+        area.hidden = descontos.size === 0;
+        situacao.textContent = descontos.size ? '' : 'Sem créditos disponíveis para os serviços desta OS.';
+        select.addEventListener('change', () => {
+          const restante = Math.max(0, cents(os.valorTotal) - (descontos.get(select.value) || 0));
+          total.textContent = fmtBRL(restante / 100);
+          pagamento.disabled = Boolean(select.value) && restante === 0;
+        });
+      } catch (error) {
+        console.error(error);
+        situacao.textContent = 'Não foi possível consultar os créditos. Reabra a cobrança para tentar novamente.';
+      }
     }
 
     function openClienteModal(id = null) {
@@ -2468,6 +2712,10 @@
       docPdf.setFont('helvetica', 'normal');
       docPdf.text(`Pagamento: ${os.pago ? `Pago (${os.formaPagamento})` : 'Pendente na retirada'}`, 14, y);
       y += 8;
+      if (os.pacoteId) {
+        docPdf.text(`Coberto por crédito: ${fmtBRL(os.valorCoberto)} | Recebido na OS: ${fmtBRL(os.valorRecebido)}`, 14, y);
+        y += 8;
+      }
 
       if (os.checklist?.length || os.obsVistoria) {
         docPdf.setFont('helvetica', 'bold');
@@ -2981,6 +3229,10 @@
       switchTab(tab) {
         if (!getNavItems().some(item => item.id === tab)) return;
         state.currentTab = tab;
+      if (tab === 'comercial') {
+          carregarComercial();
+          return;
+        }
         if (tab === 'orcamentos') {
           carregarOrcamentos();
           return;
@@ -2994,6 +3246,9 @@
       },
 
       reloadOrcamentos: carregarOrcamentos,
+      reloadComercial: carregarComercial,
+      openComercialModal,
+      salvarComercial,
 
       openOrcamentoModal() {
         if (state.session?.role !== 'admin') return;
@@ -3577,30 +3832,58 @@
       async finalizarOs(e, osId) {
         e.preventDefault();
         const os = state.ordens.find(o => o.id === osId);
-        if (!os) return;
+        if (!os || state.session?.role !== 'admin') return;
+        const form = e.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
         const forma = document.getElementById('fin-os-forma').value;
+        const pacoteId = form.elements.pacote.value;
         const now = new Date().toISOString();
-
-        await updateDoc(doc(db, 'ordens_servico', osId), {
-          status: 'entregue',
-          pago: true,
-          formaPagamento: forma,
-          dataConclusao: now
-        });
-
-        await addDoc(collection(db, 'financeiro'), {
-          empresaId: state.empresaAtual.empresaId,
-          tipo: 'entrada',
-          categoria: 'Ordem de Serviço',
-          descricao: `OS #${os.numeroOs} - ${os.placa} (${os.clienteNome})`,
-          valor: Number(os.valorTotal || 0),
-          formaPagamento: forma,
-          osId,
-          data: now
-        });
-
-        closeModal();
-        toast(`OS #${os.numeroOs} finalizada e lançada no caixa!`, 'success');
+        const empresaId = state.empresaAtual.empresaId;
+        const ordemRef = doc(db, 'ordens_servico', osId);
+        const pacoteRef = pacoteId ? commerceRef(pacoteId) : null;
+        const movimento = pacoteRef ? commerceDoc() : null;
+        const caixa = cashDoc();
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const ordem = (await transaction.get(ordemRef)).data();
+            if (ordem?.empresaId !== empresaId || ordem.status === 'entregue') throw new Error('OS indisponível para recebimento.');
+            let valorRecebido = Number(ordem.valorTotal || 0);
+            let cobertura = {};
+            if (pacoteRef) {
+              const pacote = (await transaction.get(pacoteRef)).data();
+              const servico = (ordem.itens || []).find(item => item.id === pacote?.servicoId);
+              if (pacote?.empresaId !== empresaId || pacote.tipo !== 'pacote' || pacote.clienteId !== ordem.clienteId
+                || !servico || pacote.saldo < 1 || (pacote.validade && pacote.validade < getLocalDateISO())) {
+                throw new Error('O crédito não está mais disponível para esta OS.');
+              }
+              const valorCoberto = Math.min(cents(valorRecebido), Math.max(0, cents(servico.preco))) / 100;
+              valorRecebido = (cents(valorRecebido) - cents(valorCoberto)) / 100;
+              cobertura = { pacoteId, pacoteServicoId: servico.id, valorCoberto, valorRecebido };
+              transaction.update(pacoteRef, { saldo: pacote.saldo - 1 });
+              transaction.set(movimento, { empresaId, tipo: 'movimento', pacoteId, osId, criadoEm: now,
+                quantidade: -1, descricao: `Uso de crédito · OS #${ordem.numeroOs} · ${servico.nome}` });
+            }
+            transaction.update(ordemRef, {
+              status: 'entregue', pago: true, formaPagamento: pacoteRef && valorRecebido === 0 ? 'Crédito de serviço' : forma,
+              dataConclusao: now, ...cobertura
+            });
+            if (!pacoteRef || valorRecebido > 0) transaction.set(caixa, {
+              empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço',
+              descricao: `OS #${ordem.numeroOs} - ${ordem.placa} (${ordem.clienteNome})`,
+              valor: valorRecebido, formaPagamento: forma, osId, data: now
+            });
+          });
+          if (form.isConnected) closeModal();
+          toast(`OS #${os.numeroOs} finalizada${pacoteRef ? ' com uso de crédito' : ' e lançada no caixa'}!`, 'success');
+        } catch (error) {
+          console.error(error);
+          const conhecidos = ['OS indisponível para recebimento.', 'O crédito não está mais disponível para esta OS.'];
+          toast(conhecidos.includes(error.message) ? error.message : 'Não foi possível finalizar a OS.', 'error');
+        } finally {
+          button.disabled = false;
+        }
       },
 
       async deleteOs(osId) {
