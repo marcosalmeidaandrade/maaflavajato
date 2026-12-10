@@ -394,6 +394,8 @@
       searchClientes: '',
       financeiroDate: getLocalDateISO(),
       gestaoFinanceiraMes: getLocalDateISO().slice(0, 7),
+      comissoesMes: getLocalDateISO().slice(0, 7),
+      comissionadoId: '',
       selectedEmpresaId: DEFAULT_EMPRESA_ID,
       masterAuthenticated: false,
       empresas: [], // Coleção global 'empresas'
@@ -844,6 +846,7 @@
           { id: 'convenios', label: 'Convênios', icon: 'fa-building' },
           { id: 'caixa', label: 'Caixa', icon: 'fa-wallet' },
           { id: 'financeiro', label: 'Financeiro', icon: 'fa-chart-pie' },
+          { id: 'comissoes', label: 'Comissões', mobileLabel: 'Comiss.', icon: 'fa-hand-holding-dollar' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
         ];
       }
@@ -961,6 +964,12 @@
           main.innerHTML = renderPlanoContas();
           break;
         case 'comissoes':
+          if (state.session.role === 'admin') {
+            titleEl.textContent = 'Comissões';
+            subEl.textContent = 'Serviços comissionados e pagamentos à equipe';
+            main.innerHTML = renderComissoesAdmin();
+            break;
+          }
           titleEl.textContent = 'Minhas Comissões';
           subEl.textContent = `${state.session.nome} (${state.session.comissao || 0}%)`;
           main.innerHTML = renderMinhasComissoes();
@@ -1035,7 +1044,8 @@
         ['Pátio', 'fa-car-side', 'patio'], ['Agenda', 'fa-calendar-days', 'agenda'],
         ['Caixa', 'fa-wallet', 'caixa'], ['Financeiro', 'fa-chart-pie', 'financeiro'], ['Orçamentos', 'fa-file-invoice-dollar', 'orcamentos'],
         ['Estoque', 'fa-boxes-stacked', 'estoque'], ['Vendas', 'fa-basket-shopping', 'comercial'],
-        ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores', 'Fornec.']
+        ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores', 'Fornec.'],
+        ['Comissões', 'fa-hand-holding-dollar', 'comissoes', 'Comiss.']
       ];
       const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5';
       return `
@@ -2244,8 +2254,104 @@
       `;
     }
 
+    function calcularComissao(itens, percentual) {
+      const base = itens.filter(item => item.comissionavel !== false)
+        .reduce((total, item) => total + cents(item.preco), 0);
+      return Math.round(base * percentual / 100) / 100;
+    }
+
+    function dataComissao(os) {
+      const data = os.recebidoEm || os.dataConclusao || os.dataEntrada;
+      return data ? getLocalDateISO(new Date(data)) : '';
+    }
+
+    function ordensComissionadas() {
+      return state.ordens.filter(os => os.pago && os.lavadorId && cents(os.valorComissao) > 0);
+    }
+
+    function tituloComissao(os) {
+      return state.financeiro.find(item => item.id === os.comissaoTituloId && item.tipo === 'conta_pagar');
+    }
+
+    function situacaoComissao(os, titulo = tituloComissao(os)) {
+      if (!os.comissaoTituloId) return 'A gerar';
+      if (titulo?.status !== 'paga') return 'A pagar no Financeiro';
+      return titulo.dataBaixa ? 'Paga em ' + fmtDateOnlyBR(titulo.dataBaixa) : 'Paga';
+    }
+
+    function renderComissoesAdmin() {
+      const periodo = state.comissoesMes;
+      const comissionados = new Map(state.usuarios.filter(u => Number(u.comissao) > 0).map(u => [u.id, u.nome]));
+      const todas = ordensComissionadas();
+      for (const os of todas) if (!comissionados.has(os.lavadorId)) comissionados.set(os.lavadorId, os.lavadorNome || 'Comissionado');
+      const ordens = todas.filter(os => dataComissao(os).startsWith(periodo) && (!state.comissionadoId || os.lavadorId === state.comissionadoId))
+        .sort((a, b) => dataComissao(b).localeCompare(dataComissao(a)) || Number(b.numeroOs) - Number(a.numeroOs));
+      const titulos = new Map(state.financeiro.filter(item => item.tipo === 'conta_pagar').map(item => [item.id, item]));
+      let abertas = 0;
+      let registradas = 0;
+      let pagas = 0;
+      const porPessoa = new Map();
+      for (const os of ordens) {
+        const valor = cents(os.valorComissao);
+        const titulo = titulos.get(os.comissaoTituloId);
+        if (!os.comissaoTituloId) abertas += valor;
+        else if (titulo?.status === 'paga') pagas += valor;
+        else registradas += valor;
+        if (!porPessoa.has(os.lavadorId)) porPessoa.set(os.lavadorId, []);
+        porPessoa.get(os.lavadorId).push(os);
+      }
+      const panel = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
+      return `<div class="grid gap-2 sm:grid-cols-2">
+        <label class="text-sm font-bold">Competência do recebimento da OS
+          <input type="month" value="${escapeHtml(periodo)}" class="${commerceInput}" onchange="app.filtrarComissoes('mes', this.value)" />
+        </label>
+        <label class="text-sm font-bold">Comissionado
+          <select class="${commerceInput}" onchange="app.filtrarComissoes('pessoa', this.value)">
+            <option value="">Todos</option>
+            ${[...comissionados].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, nome]) => `<option value="${escapeHtml(id)}" ${state.comissionadoId === id ? 'selected' : ''}>${escapeHtml(nome)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <div class="grid gap-2 sm:grid-cols-3">
+        ${[['A pagar', abertas + registradas], ['Já lançado no Financeiro', registradas], ['Pago', pagas]].map(([label, valor]) =>
+          `<div class="${panel}"><p class="text-sm font-bold">${label}</p><p class="text-xl font-extrabold">${fmtBRL(valor / 100)}</p></div>`).join('')}
+      </div>
+      ${[...porPessoa].map(([id, itens]) => {
+        const lancados = [...new Set(itens.map(os => os.comissaoTituloId).filter(tituloId => titulos.get(tituloId)?.status === 'aberta'))];
+        return `<section class="${panel}">
+          <form data-comissionado="${escapeHtml(id)}" onsubmit="app.openPagamentoComissao(event)" class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-extrabold">${escapeHtml(comissionados.get(id))}</h2>
+              ${itens.some(os => !os.comissaoTituloId) ? `<button type="submit" class="${commerceAction}">Pagar comissão</button>` : ''}
+            </div>
+            ${itens.map(os => {
+              const comissionaveis = (os.itens || []).filter(i => i.comissionavel !== false).map(i => i.nome).join(', ');
+              return `<div class="flex items-start gap-2 border-t border-slate-200 pt-2 dark:border-slate-800">
+                ${os.comissaoTituloId ? '' : `<input type="checkbox" name="ordem" value="${escapeHtml(os.id)}" aria-label="Selecionar OS ${escapeHtml(os.numeroOs)}" class="mt-1" />`}
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-bold">OS #${escapeHtml(os.numeroOs)} · ${escapeHtml(os.placa)} ${escapeHtml(os.modelo)}</p>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(os.clienteNome)} · ${fmtDateOnlyBR(dataComissao(os))}</p>
+                  <p class="mt-0.5 break-words text-sm">${escapeHtml(comissionaveis || 'Serviço registrado na OS')}</p>
+                </div>
+                <div class="shrink-0 text-right text-xs">
+                  <p class="font-bold">${fmtBRL(os.valorComissao)}</p>
+                  <p>${situacaoComissao(os, titulos.get(os.comissaoTituloId))}</p>
+                </div>
+              </div>`;
+            }).join('')}
+          </form>
+          ${lancados.map(tituloId => {
+            const t = titulos.get(tituloId);
+            return `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-xs dark:border-slate-800">
+              <span>Título em aberto · ${fmtBRL(t.valor)} · Vencimento ${fmtDateOnlyBR(t.vencimento)}</span>
+              <button type="button" class="${commerceAction}" data-id="${escapeHtml(tituloId)}" onclick="app.openBaixaConta(this.dataset.id)">Dar baixa</button>
+            </div>`;
+          }).join('')}
+        </section>`;
+      }).join('') || '<p class="text-sm text-slate-500">Nenhuma comissão para este período e comissionado.</p>'}`;
+    }
+
     function renderMinhasComissoes() {
-      const minhas = state.ordens.filter(o => o.lavadorId === state.session.id && o.pago);
+      const minhas = ordensComissionadas().filter(o => o.lavadorId === state.session.id);
       const total = minhas.reduce((s, o) => s + Number(o.valorComissao || 0), 0);
       return `
         <div class="p-5 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white">
@@ -2260,7 +2366,10 @@
                 <p class="text-sm font-bold">OS #${o.numeroOs} • ${o.placa} (${o.modelo})</p>
                 <p class="text-xs text-slate-500">${fmtDate(o.dataConclusao || o.dataEntrada)} • Total OS: ${fmtBRL(o.valorTotal)}${o.duracaoLimpeza ? ` • Tempo: ${o.duracaoLimpeza}` : ''}</p>
               </div>
-              <span class="text-sm font-extrabold text-emerald-500">+ ${fmtBRL(o.valorComissao)}</span>
+              <div class="shrink-0 text-right">
+                <p class="text-sm font-extrabold text-emerald-500">${fmtBRL(o.valorComissao)}</p>
+                <p class="text-xs">${situacaoComissao(o)}</p>
+              </div>
             </div>
           `).join('') || '<p class="text-xs text-slate-400 text-center py-8">Nenhum serviço pago vinculado a você ainda.</p>'}
         </div>
@@ -3180,6 +3289,9 @@
             <div><label class="text-[11px] font-bold text-slate-500">Preço G (R$)</label><input id="srv-g" type="number" step="0.01" value="${s?.precos?.G || 0}" required class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" /></div>
             <div><label class="text-[11px] font-bold text-slate-500">Preço GG (R$)</label><input id="srv-gg" type="number" step="0.01" value="${s?.precos?.GG || 0}" required class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" /></div>
           </div>
+          <label class="flex items-center gap-2 text-sm font-semibold">
+            <input id="srv-comissionavel" type="checkbox" ${s?.comissionavel !== false ? 'checked' : ''} /> Serviço gera comissão
+          </label>
           <button type="submit" class="w-full py-3 rounded-xl bg-[#0066FF] text-white font-bold text-sm">Salvar Serviço</button>
         </form>
       `);
@@ -3852,6 +3964,142 @@
         if (state.session?.role !== 'admin' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
         state.gestaoFinanceiraMes = value;
         renderCurrentTab();
+      },
+
+      filtrarComissoes(campo, valor) {
+        if (state.session?.role !== 'admin') return;
+        if (campo === 'mes' && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor)) state.comissoesMes = valor;
+        if (campo === 'pessoa') state.comissionadoId = valor;
+        renderCurrentTab();
+      },
+
+      async openPagamentoComissao(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        const selecionadas = new Set(new FormData(form).getAll('ordem'));
+        const comissionado = form.dataset.comissionado;
+        const periodo = state.comissoesMes;
+        const itens = ordensComissionadas().filter(os => selecionadas.has(os.id) && os.lavadorId === comissionado
+          && !os.comissaoTituloId && dataComissao(os).startsWith(periodo));
+        if (!itens.length || itens.length !== selecionadas.size) return toast('Selecione comissões disponíveis deste comissionado.', 'error');
+        if (itens.length > 50) return toast('Selecione até 50 ordens de serviço por pagamento de comissão.', 'error');
+        const session = state.session;
+        const empresaId = state.empresaAtual.empresaId;
+        button.disabled = true;
+        try {
+          const snap = await getDoc(planoRef(empresaId));
+          if (state.session !== session || state.empresaAtual.empresaId !== empresaId || !form.isConnected || state.currentTab !== 'comissoes') return;
+          const plano = snap.data()?.itens ?? planoPadrao();
+          const contas = plano.filter(item => contaAtiva(plano, item.id, 'despesa'));
+          if (!contas.length) return toast('Cadastre ou ative uma conta de despesa no plano de contas.', 'error');
+          const total = itens.reduce((soma, os) => soma + cents(os.valorComissao), 0);
+          const nome = state.usuarios.find(u => u.id === comissionado)?.nome || itens[0].lavadorNome || 'Comissionado';
+          openModal('Pagar comissão', `<form class="space-y-3" data-comissionado="${escapeHtml(comissionado)}" data-periodo="${escapeHtml(periodo)}" data-total="${total}" onsubmit="app.gerarPagamentoComissao(event)">
+            <p class="text-sm font-bold">${escapeHtml(nome)} · ${itens.length} OS · ${fmtBRL(total / 100)}</p>
+            <ul class="max-h-36 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2 text-xs dark:bg-slate-800">
+              ${itens.map(os => `<li><strong>OS #${escapeHtml(os.numeroOs)} · ${escapeHtml(os.placa)} · ${fmtBRL(os.valorComissao)}</strong>
+                <p>${escapeHtml(os.clienteNome)} · ${escapeHtml((os.itens || []).filter(i => i.comissionavel !== false).map(i => i.nome).join(', '))}</p>
+              </li>`).join('')}
+            </ul>
+            ${itens.map(os => `<input type="hidden" name="ordem" value="${escapeHtml(os.id)}" />`).join('')}
+            <label class="block text-sm font-bold">Conta do plano de contas
+              <select name="planoConta" class="${commerceInput}" required><option value="">Selecione</option>
+                ${contas.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === 'comissoes_despesa' ? 'selected' : ''}>${escapeHtml(plano.find(p => p.id === c.pai)?.nome)} / ${escapeHtml(c.nome)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="block text-sm font-bold">Vencimento da comissão<input type="date" name="vencimento" value="${getLocalDateISO()}" class="${commerceInput}" required /></label>
+            <label class="block text-sm font-bold">Quando pagar?
+              <select name="modo" class="${commerceInput}" onchange="app.alterarModoComissao(this.form)">
+                <option value="depois">Pagar depois</option><option value="agora">Pagar agora</option>
+              </select>
+            </label>
+            <fieldset data-dados-baixa hidden disabled class="space-y-2">
+              <label class="block text-sm font-bold">Forma de pagamento<select name="forma" class="${commerceInput}">${paymentOptions}<option>Boleto</option><option>Transferência</option></select></label>
+              ${campoBaixa()}
+            </fieldset>
+            <button type="submit" class="${commerceAction} w-full">Gerar conta a pagar</button>
+          </form>`);
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível carregar as contas para pagar a comissão.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      alterarModoComissao(form) {
+        const agora = form.elements.modo.value === 'agora';
+        const dados = form.querySelector('[data-dados-baixa]');
+        dados.hidden = !agora;
+        dados.disabled = !agora;
+        form.querySelector('button[type="submit"]').textContent = agora ? 'Gerar conta e confirmar baixa' : 'Gerar conta a pagar';
+      },
+
+      async gerarPagamentoComissao(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        const { comissionado, periodo } = form.dataset;
+        const prevista = Number(form.dataset.total);
+        const ids = [...new Set(new FormData(form).getAll('ordem'))];
+        const planoId = form.elements.planoConta.value;
+        const vencimento = form.elements.vencimento.value;
+        const modo = form.elements.modo.value;
+        const agora = modo === 'agora';
+        const baixa = form.elements.dataBaixa.value;
+        const data = dataBaixaISO(baixa);
+        const formaPagamento = form.elements.forma.value;
+        if (!ids.length || ids.length > 50 || !planoId || !dataCivilISO(vencimento) || !['agora', 'depois'].includes(modo)) {
+          return toast('Confira as comissões, a conta e o vencimento.', 'error');
+        }
+        if (agora && (!data || ![...paymentMethods, 'Boleto', 'Transferência'].includes(formaPagamento))) {
+          return toast('Informe a data da baixa e a forma de pagamento.', 'error');
+        }
+        const empresaId = state.empresaAtual.empresaId;
+        const criadoEm = new Date().toISOString();
+        const titulo = cashDoc();
+        const movimento = agora ? cashDoc() : null;
+        const ordens = ids.map(id => doc(db, 'ordens_servico', id));
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const [plano, ...snapshots] = await Promise.all([lerPlano(transaction, empresaId), ...ordens.map(ref => transaction.get(ref))]);
+            const dados = snapshots.map(snap => snap.data());
+            const indisponiveis = dados.some(os => os?.empresaId !== empresaId || !os.pago || os.lavadorId !== comissionado
+              || os.comissaoTituloId || !(cents(os.valorComissao) > 0) || !dataComissao(os).startsWith(periodo));
+            if (indisponiveis) throw new Error('Uma das comissões já foi lançada ou está indisponível.');
+            const total = dados.reduce((soma, os) => soma + cents(os.valorComissao), 0);
+            if (total !== prevista) throw new Error('O valor da comissão mudou. Confira a seleção novamente.');
+            const planoContaId = vincularPlano(transaction, plano, planoId, 'despesa');
+            if (!planoContaId) throw new Error('A conta selecionada está indisponível.');
+            const nome = dados[0].lavadorNome || 'Comissionado';
+            const descricao = `Comissão · ${nome} · ${periodo}`;
+            transaction.set(titulo, {
+              empresaId, tipo: 'conta_pagar', status: agora ? 'paga' : 'aberta', categoria: 'Comissões',
+              descricao, valor: total / 100, vencimento, criadoEm, planoContaId, comissionadoId: comissionado, competenciaComissao: periodo,
+              ordensComissao: ids,
+              ...(agora ? { dataBaixa: baixa, formaPagamento, movimentoId: movimento.id } : {})
+            });
+            for (const ref of ordens) transaction.update(ref, { comissaoTituloId: titulo.id });
+            if (agora) transaction.set(movimento, {
+              empresaId, tipo: 'saida', categoria: 'Comissões', descricao, valor: total / 100, data,
+              dataBaixa: baixa, formaPagamento, contaId: titulo.id, planoContaId, comissionadoId: comissionado
+            });
+          });
+          if (form.isConnected) closeModal();
+          toast(agora ? 'Comissão paga e registrada no caixa.' : 'Comissão lançada em Contas a pagar.', 'success');
+        } catch (error) {
+          console.error(error);
+          const mensagens = ['Uma das comissões já foi lançada ou está indisponível.', 'O valor da comissão mudou. Confira a seleção novamente.', 'A conta selecionada está indisponível.'];
+          toast(mensagens.includes(error.message) ? error.message : 'Não foi possível registrar a comissão.', 'error');
+        } finally {
+          button.disabled = false;
+        }
       },
 
       openPlanoContas() {
@@ -4699,9 +4947,12 @@
             }
             const numero = Number(empresa?.proximoNumeroOs || 1001);
             const valorTotal = itensOs.reduce((soma, item) => soma + item.preco, 0);
+            const itensComissao = itensOs.map(item => ({
+              ...item, comissionavel: state.servicos.find(s => s.id === item.id)?.comissionavel !== false
+            }));
             transaction.set(ordemRef, {
-              ...os, numeroOs: numero, itens: itensOs, valorTotal,
-              valorComissao: (valorTotal * comissaoPercent) / 100,
+              ...os, numeroOs: numero, itens: itensComissao, valorTotal,
+              valorComissao: calcularComissao(itensComissao, comissaoPercent),
               ...(veiculo?.empresaId === eid && veiculo.convenioId ? { convenioId: veiculo.convenioId } : {}),
               ...(orcamentoId ? { orcamentoId } : {})
             });
@@ -4730,7 +4981,9 @@
         const lavId = document.getElementById('start-lavador').value;
         const lav = state.usuarios.find(u => u.id === lavId);
         const comissaoPercent = lav ? Number(lav.comissao || 0) : Number(os.comissaoPercent || 0);
-        const valorComissao = (Number(os.valorTotal || 0) * comissaoPercent) / 100;
+        const valorComissao = os.itens?.length
+          ? calcularComissao(os.itens, comissaoPercent)
+          : Math.round(cents(os.valorTotal || 0) * comissaoPercent / 100) / 100;
 
         await updateDoc(doc(db, 'ordens_servico', osId), {
           status: 'em_servico',
@@ -4950,14 +5203,14 @@
         try {
           await runTransaction(db, async transaction => {
             const ordem = (await transaction.get(ref)).data();
-            if (ordem?.empresaId !== empresaId || ordem.faturamentoConvenio) throw new Error('OS protegida.');
+            if (ordem?.empresaId !== empresaId || ordem.faturamentoConvenio || ordem.comissaoTituloId) throw new Error('OS protegida.');
             transaction.delete(ref);
           });
           closeModal();
           toast('OS excluída.', 'info');
         } catch (error) {
           console.error(error);
-          toast(error.message === 'OS protegida.' ? 'Esta OS está indisponível para exclusão ou possui faturamento no convênio.' : 'Não foi possível excluir a OS.', 'error');
+          toast(error.message === 'OS protegida.' ? 'Esta OS está indisponível ou possui faturamento ou comissão vinculada.' : 'Não foi possível excluir a OS.', 'error');
         }
       },
 
@@ -5144,6 +5397,7 @@
             transaction.set(caixa, { empresaId, tipo: conta.tipo === 'conta_pagar' ? 'saida' : 'entrada', categoria: conta.categoria,
               descricao: conta.descricao, contaId: contaRef.id, valor: conta.valor, formaPagamento, data, dataBaixa: baixa,
               planoContaId: conta.planoContaId || '',
+              ...(conta.comissionadoId ? { comissionadoId: conta.comissionadoId } : {}),
               ...(conta.notaId ? { notaId: conta.notaId, fornecedorId: conta.fornecedorId } : {}) });
           });
           if (form.isConnected) closeModal();
@@ -5227,6 +5481,7 @@
           empresaId: state.empresaAtual.empresaId,
           nome: document.getElementById('srv-nome').value.trim(),
           categoria: document.getElementById('srv-cat').value,
+          comissionavel: document.getElementById('srv-comissionavel').checked,
           precos: {
             P: Number(document.getElementById('srv-p').value || 0),
             M: Number(document.getElementById('srv-m').value || 0),
