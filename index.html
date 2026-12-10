@@ -864,7 +864,7 @@
         case 'patio':
           titleEl.textContent = 'Pátio em Tempo Real';
           subEl.textContent = `${state.empresaAtual.nomeEmpresa} • ${state.ordens.filter(o => o.status !== 'entregue').length} no pátio`;
-          main.innerHTML = renderPatio();
+          mountPatio(main);
           break;
         case 'agenda':
           titleEl.textContent = 'Agendamentos';
@@ -912,6 +912,39 @@
     // -------------------------------------------------------------------------
     // TELA 1: PÁTIO
     // -------------------------------------------------------------------------
+    function mountPatio(main) {
+      const previousSearch = main.querySelector('#patio-search');
+      const query = previousSearch?.value || '';
+      const restoreFocus = previousSearch && document.activeElement === previousSearch;
+      main.innerHTML = renderPatio();
+
+      const search = main.querySelector('#patio-search');
+      const cards = [...main.querySelectorAll('[data-patio-order]')];
+      const noResults = main.querySelector('#patio-search-empty');
+      const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const normalizePlate = value => value.replace(/[^a-z0-9]/g, '');
+
+      const filterOrders = () => {
+        const nameQuery = normalize(search.value);
+        const plateQuery = normalizePlate(nameQuery);
+        let hasMatch = false;
+
+        for (const card of cards) {
+          const name = normalize(card.querySelector('[data-patio-customer]').textContent);
+          const plate = normalizePlate(normalize(card.querySelector('[data-patio-plate]').textContent));
+          const matches = name.includes(nameQuery) || (plateQuery !== '' && plate.includes(plateQuery));
+          card.style.display = matches ? '' : 'none';
+          hasMatch ||= matches;
+        }
+        noResults.hidden = cards.length === 0 || hasMatch;
+      };
+
+      search.value = query;
+      search.addEventListener('input', filterOrders);
+      filterOrders();
+      if (restoreFocus) search.focus();
+    }
+
     function renderPatio() {
       const isAdmin = state.session.role === 'admin';
       const hojeYmd = getLocalDateISO();
@@ -976,6 +1009,15 @@
           </button>
         </div>
 
+        <label for="patio-search" class="block text-sm font-semibold">
+          Buscar por placa ou nome do cliente
+          <input id="patio-search" type="search" placeholder="Ex.: ABC1D23 ou Maria"
+            class="mt-1 block w-full max-w-md rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900" />
+        </label>
+        <p id="patio-search-empty" role="status" hidden class="py-4 text-center text-sm text-slate-500">
+          Nenhum veículo encontrado nesta fila.
+        </p>
+
         ${lista.length === 0 ? `
           <div class="p-10 text-center rounded-3xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-slate-400">
             <i class="fa-solid fa-car-burst text-3xl mb-2 opacity-40"></i>
@@ -989,16 +1031,16 @@
               const qtdDepois = (os.fotosFinal || []).length;
               const duracao = os.duracaoLimpeza || (os.dataInicioLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
               return `
-                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+                <div data-patio-order class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <div>
                         <span class="text-[11px] font-bold text-slate-400">OS #${os.numeroOs}</span>
                         <h3 class="text-base font-extrabold flex items-center gap-2">
-                          <span class="px-2 py-0.5 rounded-md bg-[#02102E] text-white dark:bg-slate-100 dark:text-[#02102E] text-xs font-mono tracking-wider">${os.placa}</span>
+                          <span data-patio-plate class="px-2 py-0.5 rounded-md bg-[#02102E] text-white dark:bg-slate-100 dark:text-[#02102E] text-xs font-mono tracking-wider">${os.placa}</span>
                           <span>${os.modelo}</span>
                         </h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${os.clienteNome} • ${os.cor || 'Cor N/I'} • Porte ${os.porte}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"><span data-patio-customer>${os.clienteNome}</span> • ${os.cor || 'Cor N/I'} • Porte ${os.porte}</p>
                       </div>
                       <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}">${st.txt}</span>
                     </div>
