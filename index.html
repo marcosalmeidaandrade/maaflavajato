@@ -261,7 +261,7 @@
       <main id="main-content" class="flex-1 p-4 pb-24 md:pb-8 max-w-6xl w-full mx-auto space-y-5"></main>
 
       <!-- MENU INFERIOR MOBILE -->
-      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 safe-bottom flex justify-around"></nav>
+      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 safe-bottom flex overflow-x-auto"></nav>
     </div>
   </div>
 
@@ -817,6 +817,7 @@
           { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
           { id: 'orcamentos', label: 'Orçamentos', icon: 'fa-file-invoice-dollar' },
           { id: 'comercial', label: 'Vendas', icon: 'fa-basket-shopping' },
+          { id: 'convenios', label: 'Convênios', icon: 'fa-building' },
           { id: 'financeiro', label: 'Caixa', icon: 'fa-wallet' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
         ];
@@ -849,7 +850,7 @@
 
       mNav.innerHTML = items.map(it => {
         const active = state.currentTab === it.id;
-        return `<button onclick="app.switchTab('${it.id}')" class="flex-1 flex flex-col items-center py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#0066FF] dark:text-[#00E5FF]' : 'text-slate-400'}">
+        return `<button onclick="app.switchTab('${it.id}')" class="min-w-[4rem] flex-1 flex flex-col items-center px-1 py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#0066FF] dark:text-[#00E5FF]' : 'text-slate-400'}">
           <i class="fa-solid ${it.icon} text-lg mb-0.5"></i><span>${it.label}</span>
         </button>`;
       }).join('');
@@ -886,6 +887,12 @@
           titleEl.textContent = 'Orçamentos';
           subEl.textContent = 'Propostas de serviços e conversão em OS';
           main.innerHTML = renderOrcamentos();
+          break;
+        case 'convenios':
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Convênios e Frotas';
+          subEl.textContent = 'Empresas, veículos e faturamento por competência';
+          main.innerHTML = renderConvenios();
           break;
         case 'comercial':
           if (state.session.role !== 'admin') break;
@@ -1189,6 +1196,97 @@
       } finally {
         button.disabled = false;
       }
+    }
+
+    const convenios = { items: [], id: '', mes: getLocalDateISO().slice(0, 7), placa: '', loading: false, error: false, request: 0 };
+
+    async function carregarConvenios() {
+      if (state.session?.role !== 'admin' || state.currentTab !== 'convenios') return;
+      const session = state.session;
+      const empresaId = state.empresaAtual.empresaId;
+      const request = ++convenios.request;
+      Object.assign(convenios, { items: [], loading: true, error: false });
+      renderCurrentTab();
+      try {
+        const snap = await getDocs(query(collection(db, 'convenios'), where('empresaId', '==', empresaId)));
+        if (request !== convenios.request || state.session !== session || state.empresaAtual.empresaId !== empresaId) return;
+        convenios.items = snap.docs.map(item => ({ ...item.data(), id: item.id })).sort((a, b) => a.nome.localeCompare(b.nome));
+        if (!convenios.items.some(item => item.id === convenios.id)) convenios.id = convenios.items[0]?.id || '';
+      } catch (error) {
+        if (request !== convenios.request || state.session !== session) return;
+        console.error(error);
+        convenios.error = true;
+      }
+      convenios.loading = false;
+      if (state.currentTab === 'convenios') renderCurrentTab();
+    }
+
+    function ordensConvenio() {
+      const placa = normPlaca(convenios.placa);
+      return state.ordens.filter(os => {
+        const date = os.dataConclusao || os.dataEntrada;
+        return convenios.id && os.convenioId === convenios.id && date
+          && getLocalDateISO(new Date(date)).startsWith(convenios.mes)
+          && normPlaca(os.placa).includes(placa);
+      }).sort((a, b) => String(b.dataConclusao || b.dataEntrada).localeCompare(String(a.dataConclusao || a.dataEntrada)));
+    }
+
+    function situacaoConvenio(os) {
+      if (os.status !== 'entregue') return 'Em atendimento';
+      return os.faturamentoConvenio === 'pendente' ? 'A cobrar' : 'Recebida';
+    }
+
+    function renderConvenios() {
+      const panel = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
+      const selected = convenios.items.find(item => item.id === convenios.id);
+      const vehicles = state.veiculos.filter(v => v.convenioId === selected?.id && selected);
+      const ordens = ordensConvenio();
+      const aCobrar = ordens.filter(os => os.faturamentoConvenio === 'pendente').reduce((total, os) => total + cents(os.valorTotal), 0) / 100;
+      return `
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="${commerceAction}" onclick="app.openConvenio()">Novo convênio</button>
+          <button type="button" class="${commerceAction}" onclick="app.reloadConvenios()">Atualizar</button>
+        </div>
+        ${convenios.loading ? '<p role="status">Carregando convênios…</p>' : ''}
+        ${convenios.error ? '<p role="alert">Não foi possível carregar os convênios.</p>' : ''}
+        ${selected ? `
+          <section class="${panel}">
+            <label class="block text-sm font-bold">Empresa conveniada
+              <select class="${commerceInput}" onchange="app.filtrarConvenio('id', this.value)">
+                ${convenios.items.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === selected.id ? 'selected' : ''}>${escapeHtml(c.nome)}</option>`).join('')}
+              </select>
+            </label>
+            <p class="text-sm text-slate-500">${[selected.documento, selected.contato].filter(Boolean).map(escapeHtml).join(' · ')}</p>
+            <div class="flex flex-wrap justify-between gap-2">
+              <h2 class="font-bold">Veículos vinculados (${vehicles.length})</h2>
+              <button type="button" class="${commerceAction}" onclick="app.openVinculoConvenio()">Vincular veículo</button>
+            </div>
+            ${vehicles.map(v => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
+              <span><strong>${escapeHtml(v.placa)}</strong> · ${escapeHtml(v.modelo)}</span>
+              <button type="button" class="px-2 py-1 font-semibold text-blue-600 dark:text-blue-300" data-id="${escapeHtml(v.id)}" onclick="app.desvincularConvenio(this)">Desvincular</button>
+            </div>`).join('') || '<p class="text-sm text-slate-500">Nenhum veículo vinculado.</p>'}
+          </section>
+          <section class="${panel}">
+            <h2 class="font-bold">Relatório mensal de serviços</h2>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <label class="text-sm">Competência<input type="month" class="${commerceInput}" value="${escapeHtml(convenios.mes)}" onchange="app.filtrarConvenio('mes', this.value)" /></label>
+              <label class="text-sm">Placa<input type="search" class="${commerceInput}" placeholder="Digite a placa" value="${escapeHtml(convenios.placa)}" onchange="app.filtrarConvenio('placa', this.value)" /></label>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm">A cobrar na seleção <strong>${fmtBRL(aCobrar)}</strong></p>
+              <button type="button" class="${commerceAction}" onclick="app.exportarConvenio()" ${ordens.length ? '' : 'disabled'}>Exportar CSV</button>
+            </div>
+            ${ordens.map(os => `
+              <article class="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
+                <div><strong>${escapeHtml(os.placa)} · OS #${escapeHtml(os.numeroOs)}</strong>
+                  <p class="text-slate-500">${escapeHtml((os.itens || []).map(i => i.nome).join(', '))}</p>
+                  <p class="text-xs text-slate-500">${fmtDate(os.dataConclusao || os.dataEntrada)}</p>
+                </div>
+                <div class="text-right"><p class="font-bold">${fmtBRL(os.valorTotal)}</p><p>${situacaoConvenio(os)}</p>
+                  ${os.faturamentoConvenio === 'pendente' ? `<button type="button" class="${commerceAction} mt-1" data-id="${escapeHtml(os.id)}" onclick="app.openReceberConvenio(this.dataset.id)">Registrar recebimento</button>` : ''}
+                </div>
+              </article>`).join('') || '<p class="text-sm text-slate-500">Nenhuma ordem para esta competência e placa.</p>'}
+          </section>` : !convenios.loading && !convenios.error ? '<p class="text-sm text-slate-500">Nenhum convênio cadastrado.</p>' : ''}`;
     }
 
     function mountPatio(main) {
@@ -2402,19 +2500,25 @@
               <option value="Cartão de Crédito">Cartão de Crédito</option>
               <option value="Cartão de Débito">Cartão de Débito</option>
               <option value="Dinheiro">Dinheiro</option>
+              ${os.convenioId ? '<option value="convenio">Faturar no convênio</option>' : ''}
             </select>
           </div>
-          <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">
+          <button id="fin-os-confirmar" type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">
             Confirmar Pagamento e Entregar Veículo
           </button>
         </form>
       `);
+      const pagamento = document.getElementById('fin-os-forma');
+      const confirmar = document.getElementById('fin-os-confirmar');
+      const atualizarConfirmacao = () => {
+        confirmar.textContent = pagamento.value === 'convenio' ? 'Entregar e faturar no convênio' : 'Confirmar recebimento e entregar veículo';
+      };
+      pagamento.addEventListener('change', atualizarConfirmacao);
       if (!os.clienteId || !(os.itens || []).length) return;
       const area = document.getElementById('fin-os-pacote-area');
       const situacao = document.getElementById('fin-os-pacote-status');
       const select = area.querySelector('select');
       const total = document.getElementById('fin-os-valor');
-      const pagamento = document.getElementById('fin-os-forma');
       situacao.textContent = 'Consultando créditos do cliente…';
       try {
         const snap = await getDocs(query(collection(db, 'comercial'),
@@ -2434,6 +2538,12 @@
         select.addEventListener('change', () => {
           const restante = Math.max(0, cents(os.valorTotal) - (descontos.get(select.value) || 0));
           total.textContent = fmtBRL(restante / 100);
+          const faturar = pagamento.querySelector('option[value="convenio"]');
+          if (faturar) {
+            faturar.disabled = Boolean(select.value);
+            if (faturar.disabled && pagamento.value === 'convenio') pagamento.value = 'PIX';
+          }
+          atualizarConfirmacao();
           pagamento.disabled = Boolean(select.value) && restante === 0;
         });
       } catch (error) {
@@ -2710,7 +2820,9 @@
       docPdf.setTextColor(20, 20, 20);
       docPdf.setFontSize(9.5);
       docPdf.setFont('helvetica', 'normal');
-      docPdf.text(`Pagamento: ${os.pago ? `Pago (${os.formaPagamento})` : 'Pendente na retirada'}`, 14, y);
+      const statusPagamento = os.faturamentoConvenio === 'pendente' ? 'Faturamento via convênio'
+        : os.pago ? `Pago (${os.formaPagamento})` : 'Pendente na retirada';
+      docPdf.text(`Pagamento: ${statusPagamento}`, 14, y);
       y += 8;
       if (os.pacoteId) {
         docPdf.text(`Coberto por crédito: ${fmtBRL(os.valorCoberto)} | Recebido na OS: ${fmtBRL(os.valorRecebido)}`, 14, y);
@@ -3229,6 +3341,10 @@
       switchTab(tab) {
         if (!getNavItems().some(item => item.id === tab)) return;
         state.currentTab = tab;
+      if (tab === 'convenios') {
+        carregarConvenios();
+        return;
+      }
       if (tab === 'comercial') {
           carregarComercial();
           return;
@@ -3247,6 +3363,171 @@
 
       reloadOrcamentos: carregarOrcamentos,
       reloadComercial: carregarComercial,
+      reloadConvenios: carregarConvenios,
+
+      filtrarConvenio(campo, valor) {
+        if (state.session?.role !== 'admin' || !['id', 'mes', 'placa'].includes(campo)) return;
+        convenios[campo] = campo === 'mes' && !/^\d{4}-\d{2}$/.test(valor) ? getLocalDateISO().slice(0, 7) : valor;
+        renderCurrentTab();
+      },
+
+      openConvenio() {
+        if (state.session?.role !== 'admin') return;
+        openModal('Novo convênio', `<form class="space-y-3" onsubmit="app.salvarConvenio(event)">
+          <label class="block text-sm font-bold">Nome da empresa<input required maxlength="120" name="nome" class="${commerceInput}" /></label>
+          <label class="block text-sm font-bold">CNPJ ou documento<input maxlength="30" name="documento" class="${commerceInput}" /></label>
+          <label class="block text-sm font-bold">Contato para cobrança<input maxlength="100" name="contato" class="${commerceInput}" /></label>
+          <button type="submit" class="${commerceAction} w-full">Salvar convênio</button>
+        </form>`);
+      },
+
+      async salvarConvenio(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        const nome = form.elements.nome.value.trim();
+        if (!nome) return toast('Informe o nome da empresa conveniada.', 'error');
+        button.disabled = true;
+        try {
+          const ref = await addDoc(collection(db, 'convenios'), {
+            empresaId: state.empresaAtual.empresaId, nome, documento: form.elements.documento.value.trim(),
+            contato: form.elements.contato.value.trim(), criadoEm: new Date().toISOString()
+          });
+          convenios.id = ref.id;
+          if (form.isConnected) closeModal();
+          toast('Convênio cadastrado.', 'success');
+          await carregarConvenios();
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível salvar o convênio.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      openVinculoConvenio() {
+        if (state.session?.role !== 'admin') return;
+        const selected = convenios.items.find(item => item.id === convenios.id);
+        if (!selected) return;
+        const disponiveis = state.veiculos.filter(v => !v.convenioId).sort((a, b) => String(a.placa).localeCompare(String(b.placa)));
+        if (!disponiveis.length) return toast('Cadastre um veículo ou remova o vínculo anterior antes de vinculá-lo.', 'error');
+        openModal(`Vincular veículo · ${selected.nome}`, `<form class="space-y-3" data-id="${escapeHtml(selected.id)}" onsubmit="app.vincularConvenio(event)">
+          <label class="block text-sm font-bold">Veículo
+            <select name="veiculo" class="${commerceInput}" required>
+              <option value="">Selecione a placa</option>
+              ${disponiveis.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
+            </select>
+          </label>
+          <button type="submit" class="${commerceAction} w-full">Vincular veículo</button>
+        </form>`);
+      },
+
+      async vincularConvenio(event) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (await this.atualizarVinculoConvenio(button, form.elements.veiculo.value, form.dataset.id, '') && form.isConnected) closeModal();
+      },
+
+      desvincularConvenio(button) {
+        return this.atualizarVinculoConvenio(button, button.dataset.id, '', convenios.id);
+      },
+
+      async atualizarVinculoConvenio(button, veiculoId, convenioId, anterior) {
+        if (state.session?.role !== 'admin' || button.disabled || !veiculoId) return false;
+        const empresaId = state.empresaAtual.empresaId;
+        const veiculoRef = doc(db, 'veiculos', veiculoId);
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const v = (await transaction.get(veiculoRef)).data();
+            if (v?.empresaId !== empresaId || (v.convenioId || '') !== anterior) throw new Error('O vínculo deste veículo mudou.');
+            if (convenioId) {
+              const c = (await transaction.get(doc(db, 'convenios', convenioId))).data();
+              if (c?.empresaId !== empresaId) throw new Error('Convênio indisponível.');
+            }
+            transaction.update(veiculoRef, { convenioId });
+          });
+          toast(convenioId ? 'Veículo vinculado ao convênio.' : 'Veículo desvinculado do convênio.', 'success');
+          return true;
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível alterar o vínculo. Atualize a tela e tente novamente.', 'error');
+          return false;
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      exportarConvenio() {
+        if (state.session?.role !== 'admin') return;
+        const empresa = convenios.items.find(c => c.id === convenios.id);
+        const ordens = ordensConvenio();
+        if (!empresa || !ordens.length) return;
+        const valor = n => (Number(n || 0)).toFixed(2).replace('.', ',');
+        const rows = [['Empresa', 'Competência', 'OS', 'Placa', 'Data', 'Serviços', 'Situação', 'Valor da OS (R$)', 'A cobrar (R$)'],
+          ...ordens.map(os => [empresa.nome, convenios.mes, os.numeroOs, os.placa, fmtDate(os.dataConclusao || os.dataEntrada),
+            (os.itens || []).map(i => i.nome).join(', '), situacaoConvenio(os), valor(os.valorTotal),
+            valor(os.faturamentoConvenio === 'pendente' ? os.valorTotal : 0)])];
+        const cell = item => {
+          const value = String(item ?? '');
+          const safe = /^[\s\uFEFF]*[=+@-]/.test(value) ? "'" + value : value;
+          return '"' + safe.replace(/"/g, '""') + '"';
+        };
+        const csv = '\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `convenio-${convenios.mes}.csv`;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      },
+
+      openReceberConvenio(id) {
+        if (state.session?.role !== 'admin') return;
+        const os = state.ordens.find(item => item.id === id && item.faturamentoConvenio === 'pendente');
+        if (!os) return;
+        openModal(`Receber OS #${os.numeroOs}`, `<form class="space-y-3" data-id="${escapeHtml(id)}" onsubmit="app.receberConvenio(event)">
+          <p class="text-sm">Valor a receber <strong>${fmtBRL(os.valorTotal)}</strong></p>
+          <label class="block text-sm font-bold">Forma de pagamento<select name="forma" class="${commerceInput}">${paymentOptions}</select></label>
+          <button type="submit" class="${commerceAction} w-full">Confirmar recebimento</button>
+        </form>`);
+      },
+
+      async receberConvenio(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        const formaPagamento = form.elements.forma.value;
+        if (button.disabled || !paymentMethods.includes(formaPagamento)) return;
+        const empresaId = state.empresaAtual.empresaId;
+        const osId = form.dataset.id;
+        const ordemRef = doc(db, 'ordens_servico', osId);
+        const caixa = cashDoc();
+        const data = new Date().toISOString();
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const os = (await transaction.get(ordemRef)).data();
+            if (os?.empresaId !== empresaId || os.status !== 'entregue' || os.faturamentoConvenio !== 'pendente') {
+              throw new Error('Esta OS não está pendente de cobrança.');
+            }
+            transaction.update(ordemRef, { pago: true, formaPagamento, faturamentoConvenio: 'recebido', recebidoEm: data });
+            transaction.set(caixa, { empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço', descricao: `Convênio · OS #${os.numeroOs} · ${os.placa}`,
+              osId, convenioId: os.convenioId, valor: Number(os.valorTotal || 0), formaPagamento, data });
+          });
+          if (form.isConnected) closeModal();
+          toast('Recebimento registrado no caixa.', 'success');
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível registrar o recebimento. Confira a situação da OS.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
       openComercialModal,
       salvarComercial,
 
@@ -3653,6 +3934,7 @@
           const orcamentoRef = orcamentoId ? doc(db, 'orcamentos', orcamentoId) : null;
           const numeroOs = await runTransaction(db, async transaction => {
             const empresa = (await transaction.get(empresaRef)).data();
+            const veiculo = (await transaction.get(doc(db, 'veiculos', veiculoId))).data();
             let itensOs = itens;
             if (orcamentoRef) {
               const o = (await transaction.get(orcamentoRef)).data();
@@ -3666,6 +3948,7 @@
             transaction.set(ordemRef, {
               ...os, numeroOs: numero, itens: itensOs, valorTotal,
               valorComissao: (valorTotal * comissaoPercent) / 100,
+              ...(veiculo?.empresaId === eid && veiculo.convenioId ? { convenioId: veiculo.convenioId } : {}),
               ...(orcamentoId ? { orcamentoId } : {})
             });
             transaction.update(empresaRef, { proximoNumeroOs: numero + 1 });
@@ -3838,6 +4121,8 @@
         if (button.disabled) return;
         const forma = document.getElementById('fin-os-forma').value;
         const pacoteId = form.elements.pacote.value;
+        const faturarConvenio = forma === 'convenio';
+        if (faturarConvenio && pacoteId) return toast('Selecione faturamento no convênio ou uso de crédito.', 'error');
         const now = new Date().toISOString();
         const empresaId = state.empresaAtual.empresaId;
         const ordemRef = doc(db, 'ordens_servico', osId);
@@ -3849,6 +4134,14 @@
           await runTransaction(db, async transaction => {
             const ordem = (await transaction.get(ordemRef)).data();
             if (ordem?.empresaId !== empresaId || ordem.status === 'entregue') throw new Error('OS indisponível para recebimento.');
+            if (faturarConvenio) {
+              if (!ordem.convenioId) throw new Error('Esta OS não tem convênio vinculado.');
+              transaction.update(ordemRef, {
+                status: 'entregue', pago: false, formaPagamento: 'Convênio',
+                dataConclusao: now, faturamentoConvenio: 'pendente'
+              });
+              return;
+            }
             let valorRecebido = Number(ordem.valorTotal || 0);
             let cobertura = {};
             if (pacoteRef) {
@@ -3876,7 +4169,9 @@
             });
           });
           if (form.isConnected) closeModal();
-          toast(`OS #${os.numeroOs} finalizada${pacoteRef ? ' com uso de crédito' : ' e lançada no caixa'}!`, 'success');
+          const mensagem = faturarConvenio ? ' e encaminhada para cobrança no convênio'
+            : pacoteRef ? ' com uso de crédito' : ' e lançada no caixa';
+          toast(`OS #${os.numeroOs} finalizada${mensagem}!`, 'success');
         } catch (error) {
           console.error(error);
           const conhecidos = ['OS indisponível para recebimento.', 'O crédito não está mais disponível para esta OS.'];
