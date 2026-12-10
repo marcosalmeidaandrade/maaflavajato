@@ -50,6 +50,186 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+    :root {
+      color-scheme: light;
+      --app-canvas: linear-gradient(156deg, #edf4ff 0%, #f8faff 51%, #f0f3ff 100%);
+      --app-surface: linear-gradient(152deg, #fff 12%, #f1f5ff 100%);
+      --app-chrome: linear-gradient(140deg, #fff 5%, #e7efff 100%);
+      --app-line: #d6e1f3;
+      --app-shadow: 0 2px 4px #192f5810, 0 10px 26px #24468512;
+      --button-neutral: linear-gradient(145deg, #fff 12%, #e2ebff 100%);
+      --button-text: #223c6b;
+      --button-border: #c8d7f0;
+      --button-primary: linear-gradient(120deg, #1746b1 0%, #3444c5 57%, #6643b8 100%);
+      --button-success: linear-gradient(120deg, #075b55, #097155);
+      --button-danger: linear-gradient(120deg, #9c244b, #b22d56);
+      --button-warning: linear-gradient(120deg, #fff1d0, #f9d98d);
+      --warning-text: #513407;
+      --button-ink: #fff;
+      --hero-gradient: linear-gradient(122deg, #102557 0%, #253e9a 57%, #444195 100%);
+      --hero-glow: #5797ff69;
+      --hero-grid: #b9d1ff21;
+      --hero-cta: linear-gradient(120deg, #d2f6ff, #a7c9ff);
+      --hero-cta-ink: #152957;
+      --focus-ring: #1d55bf;
+      --tone-blue: #315bd1;
+      --tone-cyan: #16839b;
+      --tone-green: #168269;
+      --tone-purple: #7947bf;
+      --tone-gold: #986013;
+      --chart-blue: linear-gradient(0deg, #2847c0, #3b74e3);
+      --chart-gold: linear-gradient(0deg, #9e570e, #d18822);
+      --chart-green: linear-gradient(90deg, #12745c, #20a48a);
+    }
+
+    .dark {
+      color-scheme: dark;
+      --app-canvas: linear-gradient(155deg, #0b1225, #101a35 52%, #14182f);
+      --app-surface: linear-gradient(150deg, #18243d 8%, #131c33 100%);
+      --app-chrome: linear-gradient(135deg, #111b32, #172441);
+      --app-line: #33466c;
+      --app-shadow: 0 2px 4px #03060d4a, 0 12px 30px #02050e38;
+      --button-neutral: linear-gradient(145deg, #233651, #1c2945);
+      --button-text: #dce8ff;
+      --button-border: #405675;
+      --button-primary: linear-gradient(120deg, #4d42b8, #3c51bc 58%, #285887);
+      --button-success: linear-gradient(120deg, #07566c, #087266);
+      --button-danger: linear-gradient(120deg, #762c59, #a12c5d);
+      --button-warning: linear-gradient(120deg, #59411e, #6a4828);
+      --warning-text: #ffe2a8;
+      --hero-gradient: linear-gradient(122deg, #1b204e, #363383 58%, #145467);
+      --hero-glow: #56cdd45c;
+      --hero-grid: #b7d5ff24;
+      --hero-cta: linear-gradient(120deg, #a9f0e3, #8ac9fe);
+      --hero-cta-ink: #10293d;
+      --focus-ring: #a5d9ff;
+      --tone-blue: #86adff;
+      --tone-cyan: #73dfeb;
+      --tone-green: #75dfb9;
+      --tone-purple: #c4a0fc;
+      --tone-gold: #f5c980;
+      --chart-blue: linear-gradient(0deg, #6179ef, #9caaff);
+      --chart-gold: linear-gradient(0deg, #b47d35, #f5c174);
+      --chart-green: linear-gradient(90deg, #359b87, #79dfbb);
+    }
+
+    body, #app-shell { background: var(--app-canvas); }
+    #app-header, #mobile-nav, #app-shell > aside {
+      background: var(--app-chrome);
+      border-color: var(--app-line);
+      box-shadow: 0 2px 18px #07132f16;
+    }
+    #login-screen {
+      background: radial-gradient(ellipse at 78% 17%, var(--hero-glow), transparent 46%), var(--hero-gradient);
+    }
+    #modal-box,
+    #main-content :is(section, article, div, details)[class~="bg-white"]:is([class~="rounded-2xl"], [class~="rounded-3xl"]) {
+      background: var(--app-surface);
+      border-color: var(--app-line);
+      box-shadow: var(--app-shadow);
+    }
+    #modal-box > div:first-child { background: var(--app-chrome); border-color: var(--app-line); }
+
+    :is(#app-shell, #login-screen, #modal-backdrop, #loading-screen) button {
+      background: var(--action-background, var(--button-neutral));
+      color: var(--action-color, var(--button-text));
+      box-shadow: inset 0 0 0 1px var(--action-outline, var(--button-border)), 0 2px 4px #101c321a;
+      transition: box-shadow 160ms ease, filter 160ms ease, transform 160ms ease;
+    }
+    button:is([class~="bg-[#0066FF]"], [class~="bg-blue-600"], [class~="bg-indigo-600"], [class~="bg-violet-600"], [aria-current="page"], [aria-pressed="true"]) {
+      --action-background: var(--button-primary);
+      --action-color: var(--button-ink);
+      --action-outline: #ffffff4d;
+    }
+    button:is([class~="bg-emerald-600"], [class~="bg-green-600"], [class~="bg-teal-600"]) {
+      --action-background: var(--button-success);
+      --action-color: var(--button-ink);
+      --action-outline: #ffffff44;
+    }
+    button:is([class~="bg-rose-600"], [class~="bg-red-600"], [class~="bg-rose-500/10"], [class~="text-rose-700"], [class~="text-red-700"]) {
+      --action-background: var(--button-danger);
+      --action-color: var(--button-ink);
+      --action-outline: #ffffff44;
+    }
+    button:is([class~="bg-amber-500"], [class~="bg-amber-500/15"]) {
+      --action-background: var(--button-warning);
+      --action-color: var(--warning-text);
+    }
+    button[data-action-tone="hero"] {
+      --action-background: var(--hero-cta);
+      --action-color: var(--hero-cta-ink);
+      --action-outline: #ffffff82;
+    }
+    #desktop-nav button:not([aria-current="page"]),
+    #mobile-nav button:not([aria-current="page"]) { box-shadow: none; }
+    #mobile-nav button { border-radius: 0.75rem; margin: 0 1px; }
+    #mobile-nav button[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--action-outline); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .dashboard-hero button:focus-visible { outline-color: #fff; }
+    :is(#app-shell, #login-screen, #modal-backdrop) button:disabled { opacity: 0.56; cursor: not-allowed; }
+    @media (hover: hover) {
+      :is(#app-shell, #login-screen, #modal-backdrop) button:hover:not(:disabled) { filter: brightness(1.07); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :is(#app-shell, #login-screen, #modal-backdrop, #loading-screen) button { transition: none; }
+      button:active:not(:disabled) { transform: none; }
+    }
+
+    #main-content .dashboard-hero {
+      background:
+        radial-gradient(ellipse at 92% 8%, var(--hero-glow), transparent 56%),
+        repeating-linear-gradient(135deg, transparent 0 22px, var(--hero-grid) 22px 23px),
+        var(--hero-gradient);
+      box-shadow: 0 16px 36px #152c6752;
+      border: 1px solid #94beff65;
+    }
+    #main-content .dashboard-hero select { background: #0b1c46a8; color-scheme: dark; }
+    .dashboard-kpi { --card-tone: var(--tone-blue); position: relative; overflow: hidden; }
+    .dashboard-kpi[data-tone="cyan"] { --card-tone: var(--tone-cyan); }
+    .dashboard-kpi[data-tone="green"] { --card-tone: var(--tone-green); }
+    .dashboard-kpi[data-tone="purple"] { --card-tone: var(--tone-purple); }
+    .dashboard-kpi[data-tone="gold"] { --card-tone: var(--tone-gold); }
+    #main-content .dashboard-kpi {
+      background: var(--app-surface);
+      background: radial-gradient(ellipse at 94% 0%, color-mix(in srgb, var(--card-tone) 19%, transparent), transparent 70%), var(--app-surface);
+    }
+    .dashboard-kpi::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 3px;
+      background: linear-gradient(90deg, var(--card-tone), transparent 96%);
+    }
+    #main-content .dashboard-kpi-icon {
+      color: var(--card-tone);
+      background: var(--button-neutral);
+      background: linear-gradient(150deg, color-mix(in srgb, var(--card-tone) 23%, transparent), transparent), var(--button-neutral);
+      box-shadow: inset 0 0 0 1px var(--app-line);
+    }
+    .dashboard-shortcut { --shortcut-tone: var(--tone-blue); }
+    .dashboard-shortcut:is([data-destino="caixa"], [data-destino="financeiro"], [data-destino="orcamentos"], [data-destino="comissoes"]) {
+      --shortcut-tone: var(--tone-purple);
+    }
+    .dashboard-shortcut:is([data-destino="estoque"], [data-destino="comercial"], [data-destino="fornecedores"]) {
+      --shortcut-tone: var(--tone-green);
+    }
+    .dashboard-shortcut .shortcut-icon {
+      color: var(--shortcut-tone);
+      background: var(--app-surface);
+      background: linear-gradient(145deg, color-mix(in srgb, var(--shortcut-tone) 20%, transparent), transparent), var(--app-surface);
+      box-shadow: inset 0 0 0 1px var(--app-line);
+    }
+    .dashboard-chart { background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--app-line) calc(25% - 1px) 25%); }
+    #main-content .chart-entradas { background: var(--chart-blue); }
+    #main-content .chart-saidas { background: var(--chart-gold); }
+    #main-content .chart-prontos { background: var(--chart-green); }
+    #main-content :is(div, section)[class~="bg-gradient-to-br"][class~="from-[#0066FF]"][class~="text-white"],
+    #main-content :is(div, section)[class~="bg-gradient-to-r"][class~="from-[#0066FF]"][class~="text-white"] {
+      background: var(--hero-gradient);
+      box-shadow: var(--app-shadow);
+    }
+
     #print-area { display: none; }
     @media print {
       body * { visibility: hidden; }
@@ -871,14 +1051,14 @@
 
       dNav.innerHTML = items.map(it => {
         const active = state.currentTab === it.id;
-        return `<button onclick="app.switchTab('${it.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${active ? 'bg-[#0066FF] text-white shadow-md shadow-[#0066FF]/25' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+        return `<button onclick="app.switchTab('${it.id}')" ${active ? 'aria-current="page"' : ''} class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold">
           <i class="fa-solid ${it.icon} w-5 text-center"></i><span>${it.label}</span>
         </button>`;
       }).join('');
 
       mNav.innerHTML = items.map(it => {
         const active = state.currentTab === it.id;
-        return `<button onclick="app.switchTab('${it.id}')" aria-label="${it.label}" class="min-w-[4rem] flex-1 flex flex-col items-center px-1 py-1.5 text-[11px] font-semibold transition ${active ? 'text-[#0066FF] dark:text-[#00E5FF]' : 'text-slate-400'}">
+        return `<button onclick="app.switchTab('${it.id}')" aria-label="${it.label}" ${active ? 'aria-current="page"' : ''} class="min-w-[4rem] flex-1 flex flex-col items-center px-1 py-1.5 text-[11px] font-semibold">
           <i class="fa-solid ${it.icon} text-lg mb-0.5" aria-hidden="true"></i><span>${it.mobileLabel || it.label}</span>
         </button>`;
       }).join('');
@@ -1029,16 +1209,16 @@
         .reduce((total, f) => total + (Number(f.valor) || 0), 0);
       const noPatio = Object.values(quantidades).reduce((total, qtd) => total + qtd, 0);
       const indicadores = [
-        ['Saldo de caixa', fmtBRL(entradas - saidas), 'No período', 'fa-wallet', 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200'],
-        ['Veículos no pátio', noPatio, 'Agora', 'fa-car-side', 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200'],
-        ['OS entregues', entregues, 'No período', 'fa-circle-check', 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'],
-        ['Convênios a receber', fmtBRL(aReceber), 'Em aberto', 'fa-file-invoice-dollar', 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200'],
-        ['Contas a pagar', fmtBRL(aPagar), 'Em aberto', 'fa-file-invoice', 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200']
+        ['Saldo de caixa', fmtBRL(entradas - saidas), 'No período', 'fa-wallet', 'blue'],
+        ['Veículos no pátio', noPatio, 'Agora', 'fa-car-side', 'cyan'],
+        ['OS entregues', entregues, 'No período', 'fa-circle-check', 'green'],
+        ['Convênios a receber', fmtBRL(aReceber), 'Em aberto', 'fa-file-invoice-dollar', 'purple'],
+        ['Contas a pagar', fmtBRL(aPagar), 'Em aberto', 'fa-file-invoice', 'gold']
       ];
       const filas = [
-        ['Aguardando', quantidades.aguardando, 'bg-amber-500'],
-        ['Em limpeza', quantidades.em_servico, 'bg-blue-600'],
-        ['Prontos', quantidades.pronto, 'bg-emerald-500']
+        ['Aguardando', quantidades.aguardando, 'chart-saidas'],
+        ['Em limpeza', quantidades.em_servico, 'chart-entradas'],
+        ['Prontos', quantidades.pronto, 'chart-prontos']
       ];
       const atalhos = [
         ['Pátio', 'fa-car-side', 'patio'], ['Agenda', 'fa-calendar-days', 'agenda'],
@@ -1049,11 +1229,11 @@
       ];
       const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5';
       return `
-        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#02102E] via-[#0B2453] to-[#0F4C81] p-5 text-white sm:p-7">
+        <section class="dashboard-hero relative overflow-hidden rounded-3xl p-5 text-white sm:p-8">
           <div class="relative flex flex-wrap items-end justify-between gap-4">
             <div>
               <p class="text-sm font-semibold text-cyan-200">${escapeHtml(state.empresaAtual.nomeEmpresa)}</p>
-              <h2 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Visão geral</h2>
+              <h2 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">Visão geral</h2>
               <p class="mt-2 text-sm text-slate-200">${fmtDateOnlyBR(dias[0].dia)} a ${fmtDateOnlyBR(dias.at(-1).dia)}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1063,16 +1243,16 @@
                   <option value="30" ${periodo === 30 ? 'selected' : ''}>30 dias</option>
                 </select>
               </label>
-              <button type="button" onclick="app.openNovaOsModal()" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-extrabold text-slate-950 hover:bg-cyan-200 focus-visible:ring-2 focus-visible:ring-white">
+              <button type="button" data-action-tone="hero" onclick="app.openNovaOsModal()" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-extrabold">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova OS
               </button>
             </div>
           </div>
         </section>
         <section aria-label="Indicadores gerais" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          ${indicadores.map(([label, value, scope, icon, color]) => `
-            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
-              <span class="grid h-9 w-9 place-items-center rounded-xl ${color}"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
+          ${indicadores.map(([label, value, scope, icon, tone]) => `
+            <article data-tone="${tone}" class="dashboard-kpi min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+              <span class="dashboard-kpi-icon grid h-10 w-10 place-items-center rounded-xl"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
               <p class="mt-3 text-xs font-bold text-slate-600 dark:text-slate-300">${label}</p>
               <p class="mt-1 break-words text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl">${value}</p>
               <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${scope}</p>
@@ -1088,10 +1268,10 @@
               </div>
             </div>
             ${entradas || saidas ? `
-              <div aria-hidden="true" class="mt-5 flex h-32 items-end gap-px border-b border-slate-200 dark:border-slate-700 sm:gap-1">
+              <div aria-hidden="true" class="dashboard-chart mt-5 flex h-36 items-end gap-px border-b border-slate-200 dark:border-slate-700 sm:gap-1">
                 ${dias.map(d => `<div class="flex h-full min-w-0 flex-1 items-end justify-center gap-px" title="${fmtDateOnlyBR(d.dia)} · Entradas ${fmtBRL(d.entrada)} · Saídas ${fmtBRL(d.saida)}">
-                  <span class="w-2/5 max-w-7 rounded-t bg-blue-600 dark:bg-blue-400" style="height:${Math.max(0, d.entrada / pico * 100)}%"></span>
-                  <span class="w-2/5 max-w-7 rounded-t bg-amber-500 dark:bg-amber-400" style="height:${Math.max(0, d.saida / pico * 100)}%"></span>
+                  <span class="chart-entradas w-2/5 max-w-[1.75rem] rounded-t" style="height:${Math.max(0, d.entrada / pico * 100)}%"></span>
+                  <span class="chart-saidas w-2/5 max-w-[1.75rem] rounded-t" style="height:${Math.max(0, d.saida / pico * 100)}%"></span>
                 </div>`).join('')}
               </div>
               <div aria-hidden="true" class="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -1123,8 +1303,8 @@
           <h2 class="text-lg font-extrabold">Acesso rápido</h2>
           <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             ${atalhos.map(([label, icon, tab, mobileLabel]) => `
-              <button type="button" aria-label="${label}" onclick="app.switchTab('${tab}')" class="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-xs font-bold hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:text-sm">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-base text-blue-800 dark:bg-blue-950 dark:text-blue-200"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
+              <button type="button" aria-label="${label}" data-destino="${tab}" onclick="app.switchTab('${tab}')" class="dashboard-shortcut flex min-h-14 min-w-0 items-center gap-2 rounded-xl p-2 text-left text-xs font-bold sm:text-sm">
+                <span class="shortcut-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg text-base"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
                 ${mobileLabel ? `<span class="md:hidden">${mobileLabel}</span><span class="hidden break-words md:inline">${label}</span>` : `<span class="break-words">${label}</span>`}
               </button>`).join('')}
           </div>
