@@ -948,6 +948,7 @@
     function renderPatio() {
       const isAdmin = state.session.role === 'admin';
       const hojeYmd = getLocalDateISO();
+      const agora = Date.now();
       const ativos = state.ordens.filter(o => o.status !== 'entregue');
       const aguardando = ativos.filter(o => o.status === 'aguardando');
       const emServico = ativos.filter(o => o.status === 'em_servico');
@@ -1030,6 +1031,8 @@
               const qtdAntes = (os.fotosEntrada || []).length;
               const qtdDepois = (os.fotosFinal || []).length;
               const duracao = os.duracaoLimpeza || (os.dataInicioLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
+              const previsao = Date.parse(os.previsaoEntrega);
+              const prazoVencido = previsao < agora && (os.status === 'aguardando' || os.status === 'em_servico');
               return `
                 <div data-patio-order class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
                   <div>
@@ -1050,6 +1053,9 @@
                     </div>
 
                     <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      ${Number.isFinite(previsao) ? `<span class="px-2 py-0.5 rounded font-semibold ${prazoVencido ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-slate-100 dark:bg-slate-800'}">
+                        ${prazoVencido ? 'Prazo vencido' : 'Previsão de entrega'} · ${fmtDate(os.previsaoEntrega)}
+                      </span>` : ''}
                       ${os.dataInicioLimpeza ? `<span class="px-2 py-0.5 rounded bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF] font-semibold"><i class="fa-solid fa-play mr-1 text-[9px]"></i>Início: ${fmtTime(os.dataInicioLimpeza)}</span>` : ''}
                       ${os.dataFimLimpeza ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"><i class="fa-solid fa-flag-checkered mr-1 text-[9px]"></i>Fim: ${fmtTime(os.dataFimLimpeza)}</span>` : ''}
                       ${duracao ? `<span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-300 font-bold"><i class="fa-regular fa-clock mr-1"></i>${os.dataFimLimpeza ? `Tempo total: ${duracao}` : `Decorrido: ${duracao}`}</span>` : ''}
@@ -1851,6 +1857,12 @@
                 <option value="">Definir ao iniciar limpeza</option>
                 ${lavadoresAtivos.map(u => `<option value="${u.id}" ${state.session.id === u.id ? 'selected' : ''}>${u.nome} (${u.comissao || 0}%)</option>`).join('')}
               </select>
+            </div>
+
+            <div>
+              <label for="os-previsao-entrega" class="text-xs font-bold text-slate-500">Previsão de entrega (opcional)</label>
+              <input id="os-previsao-entrega" type="datetime-local"
+                class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
             </div>
 
             <div class="space-y-2">
@@ -3027,6 +3039,11 @@
 
       async saveNovaOs(e) {
         e.preventDefault();
+        const previsaoLocal = document.getElementById('os-previsao-entrega').value;
+        const previsao = Date.parse(previsaoLocal);
+        if (previsaoLocal && !Number.isFinite(previsao)) {
+          return toast('Informe uma data e hora válidas para a previsão de entrega.', 'error');
+        }
         const eid = state.empresaAtual.empresaId;
         const checks = Array.from(document.querySelectorAll('#os-servicos-list input:checked'));
         if (checks.length === 0) return toast('Selecione pelo menos 1 serviço.', 'error');
@@ -3105,6 +3122,7 @@
             fotosFinal: [],
             pago: false,
             dataEntrada: new Date().toISOString(),
+            ...(previsaoLocal ? { previsaoEntrega: new Date(previsao).toISOString() } : {}),
             dataInicioLimpeza: '',
             dataFimLimpeza: '',
             duracaoLimpeza: ''
