@@ -392,7 +392,7 @@
       patioFilter: 'ativos',
       dashboardPeriod: 7,
       searchClientes: '',
-      financeiroDate: getLocalDateISO(),
+      caixaPeriodo: { modo: 'hoje' },
       gestaoFinanceiraMes: getLocalDateISO().slice(0, 7),
       comissoesMes: getLocalDateISO().slice(0, 7),
       comissionadoId: '',
@@ -948,7 +948,7 @@
           break;
         case 'caixa':
           titleEl.textContent = 'Caixa';
-          subEl.textContent = 'Entradas, saídas e fechamento diário';
+          subEl.textContent = 'Entradas, saídas e fechamento por período';
           main.innerHTML = renderCaixa();
           break;
         case 'financeiro':
@@ -2160,9 +2160,41 @@
       </details>`;
     }
 
+    function periodoCaixa(hoje = new Date()) {
+      const dia = getLocalDateISO(hoje);
+      const ano = hoje.getFullYear();
+      const mes = hoje.getMonth();
+      const selecao = state.caixaPeriodo;
+      if (selecao.modo === 'personalizado') return selecao;
+      if (selecao.modo === 'mes') return {
+        inicio: getLocalDateISO(new Date(ano, mes, 1)), fim: getLocalDateISO(new Date(ano, mes + 1, 0))
+      };
+      if (selecao.modo === '30dias') return {
+        inicio: getLocalDateISO(new Date(ano, mes, hoje.getDate() - 29)), fim: dia
+      };
+      return { inicio: dia, fim: dia };
+    }
+
+    function dataMovimentoCaixa(movimento) {
+      return movimento.dataBaixa || (movimento.data ? getLocalDateISO(new Date(movimento.data)) : '');
+    }
+
+    function movimentosCaixa({ inicio, fim }) {
+      return state.financeiro.filter(f => {
+        if (!['entrada', 'saida'].includes(f.tipo)) return false;
+        const dia = dataMovimentoCaixa(f);
+        return dia >= inicio && dia <= fim;
+      });
+    }
+
+    const rotuloPeriodoCaixa = ({ inicio, fim }) => inicio === fim
+      ? fmtDateOnlyBR(inicio) : `${fmtDateOnlyBR(inicio)} a ${fmtDateOnlyBR(fim)}`;
+
     function renderCaixa() {
-      const targetDate = state.financeiroDate || getLocalDateISO();
-      const movsDia = state.financeiro.filter(f => ['entrada', 'saida'].includes(f.tipo) && isSameLocalDate(f.data, targetDate));
+      const periodo = periodoCaixa();
+      const rotulo = rotuloPeriodoCaixa(periodo);
+      const multiplo = periodo.inicio !== periodo.fim;
+      const movsDia = movimentosCaixa(periodo);
       const entradasDia = movsDia.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidasDia = movsDia.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldoDia = entradasDia - saidasDia;
@@ -2180,20 +2212,24 @@
 
       return `
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-[#0066FF]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <div>
-              <label class="block text-[10px] font-bold uppercase text-slate-400">Data do Caixa / Fechamento</label>
-              <input type="date" value="${targetDate}" onchange="app.setFinanceiroDate(this.value)"
-                class="mt-0.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
+              <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Período do Caixa</p>
+              <p class="mt-0.5 text-sm font-extrabold">${rotulo}</p>
+              <div class="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Selecionar período do caixa">
+                ${[['hoje', 'Hoje'], ['mes', 'Mês atual'], ['30dias', 'Últimos 30 dias'], ['personalizado', 'Período personalizado']].map(([modo, texto]) => `
+                  <button type="button" aria-pressed="${state.caixaPeriodo.modo === modo}" data-modo="${modo}" onclick="app.setPeriodoCaixa(this.dataset.modo)"
+                    class="min-h-9 rounded-lg px-2.5 text-xs font-bold ${state.caixaPeriodo.modo === modo ? 'bg-[#0066FF] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'}">${texto}</button>`).join('')}
+              </div>
             </div>
-            <div class="hidden sm:block pl-3 border-l border-slate-200 dark:border-slate-800">
+            <div class="pl-3 border-l border-slate-200 dark:border-slate-800">
               <p class="text-[10px] font-bold uppercase text-slate-400">Saldo Acumulado</p>
               <p class="text-sm font-extrabold text-[#0066FF] dark:text-[#00E5FF]">${fmtBRL(saldoGeral)}</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="app.gerarRelatorioCaixaDiarioPdf()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shadow-lg shadow-[#0066FF]/25 flex items-center justify-center gap-2">
-              <i class="fa-solid fa-file-pdf"></i> Fechamento Diário (PDF)
+            <button onclick="app.gerarRelatorioCaixaPdf()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shadow-lg shadow-[#0066FF]/25 flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-pdf"></i> Fechamento (PDF)
             </button>
             <button onclick="app.openDespesaModal()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-2">
               <i class="fa-solid fa-minus-circle"></i> Lançar Despesa
@@ -2203,22 +2239,22 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p class="text-xs font-semibold text-slate-500">Entradas em ${fmtDateOnlyBR(targetDate)}</p>
+            <p class="text-xs font-semibold text-slate-500">Entradas no período</p>
             <p class="text-2xl font-extrabold text-emerald-500 mt-1">${fmtBRL(entradasDia)}</p>
           </div>
           <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p class="text-xs font-semibold text-slate-500">Saídas em ${fmtDateOnlyBR(targetDate)}</p>
+            <p class="text-xs font-semibold text-slate-500">Saídas no período</p>
             <p class="text-2xl font-extrabold text-rose-500 mt-1">${fmtBRL(saidasDia)}</p>
           </div>
           <div class="p-4 rounded-2xl bg-gradient-to-br from-[#0066FF] to-[#0099CC] text-white">
-            <p class="text-xs font-semibold text-white/80">Saldo do Dia (${fmtDateOnlyBR(targetDate)})</p>
+            <p class="text-xs font-semibold text-white/80">Saldo do período</p>
             <p class="text-2xl font-extrabold mt-1">${fmtBRL(saldoDia)}</p>
           </div>
         </div>
 
         ${formasLista.length > 0 ? `
           <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Recebimentos por Forma de Pagamento (${fmtDateOnlyBR(targetDate)})</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Recebimentos por forma de pagamento</h3>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               ${formasLista.map(([forma, val]) => `
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
@@ -2231,14 +2267,14 @@
         ` : ''}
 
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <h3 class="text-sm font-extrabold">Movimentações de ${fmtDateOnlyBR(targetDate)} (${movsDia.length})</h3>
-          ${movsDia.length === 0 ? `<p class="text-xs text-slate-400">Nenhuma movimentação registrada nesta data.</p>` : `
+          <h3 class="text-sm font-extrabold">Movimentações (${movsDia.length})</h3>
+          ${movsDia.length === 0 ? `<p class="text-xs text-slate-400">Nenhuma movimentação registrada no período.</p>` : `
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
               ${movsDia.map(f => `
                 <div class="py-3 flex items-center justify-between gap-2">
                   <div>
                     <p class="text-xs font-bold">${escapeHtml(f.descricao)}</p>
-                    <p class="text-[11px] text-slate-500">${fmtTime(f.data)} • ${f.formaPagamento || f.categoria || '-'}</p>
+                    <p class="text-[11px] text-slate-500">${multiplo ? fmtDateOnlyBR(dataMovimentoCaixa(f)) + ' · ' : ''}${fmtTime(f.data)} · ${escapeHtml(f.formaPagamento || f.categoria || '-')}</p>
                   </div>
                   <div class="flex items-center gap-2">
                     <span class="text-sm font-extrabold ${f.tipo === 'entrada' ? 'text-emerald-500' : 'text-rose-500'}">
@@ -3538,12 +3574,13 @@
       return docPdf.output('blob');
     }
 
-    async function buildFechamentoCaixaPdf(targetDate) {
+    async function buildFechamentoCaixaPdf(periodo) {
       const { jsPDF } = window.jspdf;
       const docPdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
       const pageW = 210;
 
-      const movs = state.financeiro.filter(f => ['entrada', 'saida'].includes(f.tipo) && isSameLocalDate(f.data, targetDate));
+      const movs = movimentosCaixa(periodo);
+      const multiplo = periodo.inicio !== periodo.fim;
       const entradas = movs.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidas = movs.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldo = entradas - saidas;
@@ -3566,12 +3603,12 @@
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(9);
       docPdf.setTextColor(0, 229, 255);
-      docPdf.text(`Fechamento de Caixa Diário • Unidade: ${state.empresaAtual.empresaId}`, logoObj ? 40 : 14, 22);
+      docPdf.text(`Fechamento de Caixa • Unidade: ${state.empresaAtual.empresaId}`, logoObj ? 40 : 14, 22);
 
       docPdf.setTextColor(255, 255, 255);
       docPdf.setFont('helvetica', 'bold');
-      docPdf.setFontSize(12);
-      docPdf.text(`Data: ${fmtDateOnlyBR(targetDate)}`, pageW - 14, 15, { align: 'right' });
+      docPdf.setFontSize(multiplo ? 9 : 12);
+      docPdf.text(rotuloPeriodoCaixa(periodo), pageW - 14, 15, { align: 'right' });
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(8);
       docPdf.text(`Emitido em: ${fmtDate(new Date().toISOString())}`, pageW - 14, 22, { align: 'right' });
@@ -3587,9 +3624,9 @@
 
       docPdf.setFontSize(8.5);
       docPdf.setTextColor(80, 80, 80);
-      docPdf.text('ENTRADAS DO DIA', 18, y + 7);
+      docPdf.text('ENTRADAS NO PERÍODO', 18, y + 7);
       docPdf.text('SAÍDAS / DESPESAS', 80, y + 7);
-      docPdf.text('SALDO FINAL DO DIA', 142, y + 7);
+      docPdf.text('SALDO DO PERÍODO', 142, y + 7);
 
       docPdf.setFont('helvetica', 'bold');
       docPdf.setFontSize(13);
@@ -3616,7 +3653,7 @@
       docPdf.setTextColor(30, 30, 30);
       const formasEntries = Object.entries(formasMap);
       if (formasEntries.length === 0) {
-        docPdf.text('Nenhuma entrada registrada nesta data.', 14, y);
+        docPdf.text('Nenhuma entrada registrada no período.', 14, y);
         y += 7;
       } else {
         formasEntries.forEach(([forma, val]) => {
@@ -3641,13 +3678,14 @@
       if (movs.length === 0) {
         docPdf.setFont('helvetica', 'normal');
         docPdf.setTextColor(100, 100, 100);
-        docPdf.text('Nenhuma movimentação registrada nesta data.', 14, y);
+        docPdf.text('Nenhuma movimentação registrada no período.', 14, y);
       } else {
         movs.forEach(m => {
           if (y > 276) { docPdf.addPage(); y = 18; }
           docPdf.setFont('helvetica', 'normal');
           docPdf.setTextColor(40, 40, 40);
-          const desc = `${fmtTime(m.data)}  |  ${m.descricao} (${m.formaPagamento || m.categoria || '-'})`;
+          const dia = multiplo ? fmtDateOnlyBR(dataMovimentoCaixa(m)) + ' ' : '';
+          const desc = `${dia}${fmtTime(m.data)}  |  ${m.descricao} (${m.formaPagamento || m.categoria || '-'})`;
           const descTrunc = desc.length > 72 ? desc.slice(0, 70) + '...' : desc;
           docPdf.text(descTrunc, 14, y);
           docPdf.setFont('helvetica', 'bold');
@@ -3930,6 +3968,7 @@
       switchTab(tab) {
         if (!getNavItems().some(item => item.id === tab)) return;
         state.currentTab = tab;
+        if (tab === 'caixa') state.caixaPeriodo = { modo: 'hoje' };
         if (tab === 'financeiro') {
           carregarPlanoContas();
           return;
@@ -4662,8 +4701,31 @@
         renderCurrentTab();
       },
 
-      setFinanceiroDate(val) {
-        state.financeiroDate = val || getLocalDateISO();
+      setPeriodoCaixa(modo) {
+        if (state.session?.role !== 'admin' || state.currentTab !== 'caixa') return;
+        if (modo === 'personalizado') {
+          const { inicio, fim } = periodoCaixa();
+          openModal('Período do Caixa', `<form class="space-y-3" onsubmit="app.aplicarPeriodoCaixa(event)">
+            <label class="block text-sm font-bold">Data inicial<input type="date" name="inicio" value="${escapeHtml(inicio)}" class="${commerceInput}" required /></label>
+            <label class="block text-sm font-bold">Data final<input type="date" name="fim" value="${escapeHtml(fim)}" class="${commerceInput}" required /></label>
+            <button type="submit" class="${commerceAction} w-full">Aplicar filtro</button>
+          </form>`);
+          return;
+        }
+        if (!['hoje', 'mes', '30dias'].includes(modo)) return;
+        state.caixaPeriodo = { modo };
+        renderCurrentTab();
+      },
+
+      aplicarPeriodoCaixa(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin' || state.currentTab !== 'caixa') return;
+        const { inicio, fim } = event.currentTarget.elements;
+        if (!dataCivilISO(inicio.value) || !dataCivilISO(fim.value) || inicio.value > fim.value) {
+          return toast('Informe um período válido. A data final deve ser igual ou posterior à inicial.', 'error');
+        }
+        state.caixaPeriodo = { modo: 'personalizado', inicio: inicio.value, fim: fim.value };
+        closeModal();
         renderCurrentTab();
       },
 
@@ -5106,13 +5168,14 @@
         }
       },
 
-      async gerarRelatorioCaixaDiarioPdf() {
-        const targetDate = state.financeiroDate || getLocalDateISO();
-        toast(`Gerando fechamento de caixa (${fmtDateOnlyBR(targetDate)})...`, 'info');
+      async gerarRelatorioCaixaPdf() {
+        const periodo = periodoCaixa();
+        toast(`Gerando fechamento de caixa (${rotuloPeriodoCaixa(periodo)})...`, 'info');
         try {
-          const docPdf = await buildFechamentoCaixaPdf(targetDate);
-          docPdf.save(`Fechamento_${state.empresaAtual.empresaId}_${targetDate}.pdf`);
-          toast('Relatório de fechamento diário baixado!', 'success');
+          const docPdf = await buildFechamentoCaixaPdf(periodo);
+          const sufixo = periodo.inicio === periodo.fim ? periodo.inicio : `${periodo.inicio}_a_${periodo.fim}`;
+          docPdf.save(`Fechamento_${state.empresaAtual.empresaId}_${sufixo}.pdf`);
+          toast('Relatório de fechamento baixado!', 'success');
         } catch (err) {
           console.error(err);
           toast('Erro ao gerar relatório de caixa.', 'error');
