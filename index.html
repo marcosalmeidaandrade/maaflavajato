@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#02102E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>MAAF Lava Jato — Gestão & Estética Automotiva</title>
+  <title>MAAF Lava Jato — Gestão & Estética Automotiva (SaaS)</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="apple-touch-icon" href="./logo.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -41,16 +41,31 @@
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body { padding-bottom: env(safe-area-inset-bottom); }
-    .safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
     .safe-bottom { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    #print-area { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 20px;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-[#02102E] dark:text-slate-100 min-h-screen font-sans antialiased transition-colors duration-200">
 
   <!-- TOAST -->
-  <div id="toast-container" class="fixed top-12 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
   <!-- LOADING INICIAL -->
   <div id="loading-screen" class="fixed inset-0 z-[90] bg-[#02102E] flex flex-col items-center justify-center gap-4 text-white">
@@ -61,106 +76,116 @@
     </div>
     <div class="text-center">
       <h1 class="text-xl font-extrabold tracking-tight">MAAF <span class="text-[#00E5FF]">LAVA JATO</span></h1>
-      <p id="loading-status" class="text-xs text-slate-400 mt-1">Conectando ao ambiente multiempresa...</p>
+      <p id="loading-status" class="text-xs text-slate-400 mt-1">Conectando ao ambiente SaaS Firebase...</p>
     </div>
   </div>
 
-  <!-- TELA DE LOGIN MULTIEMPRESA -->
-  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 safe-top bg-gradient-to-br from-[#02102E] via-slate-950 to-[#002B6B]">
+  <!-- TELA DE LOGIN MULTI-EMPRESA -->
+  <div id="login-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#02102E] via-slate-950 to-[#002B6B]">
     <div class="w-full max-w-md bg-white dark:bg-slate-900/95 rounded-3xl shadow-2xl border border-slate-200 dark:border-[#0066FF]/30 overflow-hidden">
-      <div class="p-6 text-center bg-gradient-to-b from-[#02102E] to-[#003A99] text-white border-b border-[#00E5FF]/20 relative">
-        <button onclick="app.openMasterLoginModal()" title="Painel Master MAAF Sistemas"
-          class="absolute top-3 right-3 w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-[#00E5FF] flex items-center justify-center text-xs transition">
-          <i class="fa-solid fa-crown"></i>
-        </button>
-        <div class="w-20 h-20 mx-auto rounded-2xl bg-[#02102E] border border-[#00E5FF]/40 p-1.5 flex items-center justify-center mb-3 shadow-lg shadow-[#0066FF]/30 overflow-hidden">
+      <div class="p-6 text-center bg-gradient-to-b from-[#02102E] to-[#003A99] text-white border-b border-[#00E5FF]/20">
+        <div class="w-24 h-24 mx-auto rounded-2xl bg-[#02102E] border border-[#00E5FF]/40 p-1.5 flex items-center justify-center mb-3 shadow-lg shadow-[#0066FF]/30 overflow-hidden">
           <img src="./logo.png" alt="Logo MAAF Lava Jato" class="w-full h-full object-contain rounded-xl"
                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
           <i class="fa-solid fa-spray-can-sparkles text-3xl text-[#00E5FF] hidden"></i>
         </div>
-        <h1 id="login-empresa-nome" class="text-xl font-extrabold tracking-tight">MAAF Lava Jato</h1>
-        <p class="text-xs text-[#00E5FF] font-semibold mt-0.5 tracking-wide">Plataforma Multiempresa • Gestão Automotiva</p>
+        <h1 id="login-empresa-nome" class="text-2xl font-extrabold tracking-tight">MAAF Lava Jato</h1>
+        <p id="login-empresa-sub" class="text-xs text-[#00E5FF] font-semibold mt-1 tracking-wide">Estética Automotiva & Gestão Multi-Empresa</p>
       </div>
 
       <div class="p-6 space-y-5">
-        <!-- SELETOR / CÓDIGO DA EMPRESA -->
-        <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2">
+        <!-- SELETOR E CÓDIGO/SLUG DA EMPRESA -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
           <div class="flex items-center justify-between">
-            <label class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#00E5FF]">
-              <i class="fa-solid fa-store mr-1"></i>Unidade / Empresa
+            <label class="text-[11px] font-extrabold uppercase tracking-wider text-[#0066FF] dark:text-[#00E5FF]">
+              <i class="fa-solid fa-building mr-1"></i>Empresa / Unidade
             </label>
-            <button type="button" onclick="app.toggleEmpresaInputMode()" id="btn-toggle-emp-mode" class="text-[11px] font-bold text-[#0066FF] dark:text-[#00E5FF] hover:underline">
-              Digitar código
-            </button>
+            <span id="login-empresa-status-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">Ativa</span>
           </div>
-          <select id="login-empresa-select" onchange="app.selectEmpresa(this.value)"
+
+          <select id="login-empresa-select" onchange="app.onEmpresaSelectChange(this.value)"
             class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0066FF]">
           </select>
-          <div id="login-empresa-code-box" class="hidden flex gap-2">
-            <input id="login-empresa-code-input" type="text" placeholder="Ex.: unidade_centro"
-              class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-mono lowercase" />
-            <button type="button" onclick="app.applyEmpresaCode()" class="px-3.5 py-2 rounded-xl bg-[#0066FF] text-white text-xs font-bold">OK</button>
-          </div>
-          <div id="login-empresa-status-banner" class="hidden p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-500 text-xs font-bold text-center">
-            <i class="fa-solid fa-ban mr-1"></i>Esta unidade está temporariamente suspensa. Contate o suporte MAAF Sistemas.
+
+          <div class="flex gap-2">
+            <input id="login-empresa-slug" type="text" oninput="app.onEmpresaSlugInput(this.value)" placeholder="Código/slug (ex.: maaf_padrao)"
+              class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono lowercase focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
+            <button type="button" onclick="app.aplicarSlugEmpresa()" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-bold">
+              Carregar
+            </button>
           </div>
         </div>
 
-        <!-- Abas Equipe / Cliente -->
-        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-          <button id="tab-login-equipe" onclick="app.setLoginMode('equipe')" class="py-2.5 text-sm font-semibold rounded-lg bg-white dark:bg-[#0066FF] text-[#0066FF] dark:text-white shadow-sm transition">
-            <i class="fa-solid fa-user-shield mr-1.5"></i>Equipe
-          </button>
-          <button id="tab-login-cliente" onclick="app.setLoginMode('cliente')" class="py-2.5 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">
-            <i class="fa-solid fa-car mr-1.5"></i>Sou Cliente
-          </button>
+        <!-- ALERTA DE EMPRESA SUSPENSA / INATIVA -->
+        <div id="empresa-suspensa-banner" class="hidden p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/60 text-rose-700 dark:text-rose-200 space-y-1.5">
+          <div class="flex items-center gap-2 font-extrabold text-xs uppercase">
+            <i class="fa-solid fa-ban text-rose-500 text-base"></i>
+            <span>Acesso da Empresa Suspenso / Inativo</span>
+          </div>
+          <p id="empresa-suspensa-motivo" class="text-xs leading-relaxed">
+            Esta unidade encontra-se temporariamente suspensa. Entre em contato com o suporte da MAAF Sistemas para regularização.
+          </p>
         </div>
 
-        <!-- Form Equipe -->
-        <form id="form-login-equipe" onsubmit="app.loginEquipe(event)" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Usuário da Unidade</label>
-            <select id="login-usuario-select" class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0066FF]">
-              <option value="ADMIN">Administrador (Acesso Total)</option>
-            </select>
+        <!-- CONTEÚDO LIBERADO QUANDO EMPRESA ESTÁ ATIVA -->
+        <div id="login-auth-container" class="space-y-4">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button type="button" id="tab-login-equipe" onclick="app.setLoginMode('equipe')" class="py-2.5 text-sm font-semibold rounded-lg bg-white dark:bg-[#0066FF] text-[#0066FF] dark:text-white shadow-sm transition">
+              <i class="fa-solid fa-user-shield mr-1.5"></i>Equipe
+            </button>
+            <button type="button" id="tab-login-cliente" onclick="app.setLoginMode('cliente')" class="py-2.5 text-sm font-semibold rounded-lg text-slate-500 dark:text-slate-400 transition">
+              <i class="fa-solid fa-car mr-1.5"></i>Sou Cliente
+            </button>
           </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Senha (4 dígitos)</label>
-            <input id="login-equipe-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required
-              class="w-full px-4 py-3.5 text-center text-2xl tracking-[0.6em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
-          </div>
-          <button type="submit" class="w-full py-3.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white font-bold text-sm shadow-lg shadow-[#0066FF]/30 transition active:scale-[0.98]">
-            Entrar no Sistema
-          </button>
-        </form>
 
-        <!-- Form Cliente -->
-        <form id="form-login-cliente" onsubmit="app.loginCliente(event)" class="hidden space-y-4">
-          <div class="p-3.5 rounded-xl bg-brand-50 dark:bg-[#0066FF]/15 border border-brand-200 dark:border-[#00E5FF]/30 text-xs text-slate-700 dark:text-slate-200">
-            <i class="fa-solid fa-circle-info text-[#0066FF] dark:text-[#00E5FF] mr-1"></i>
-            Digite os <strong>4 últimos dígitos</strong> do seu celular cadastrado nesta unidade para acompanhar veículos, fidelidade e plano mensal.
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">4 últimos dígitos do celular</label>
-            <input id="login-cliente-pin" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" required
-              class="w-full px-4 py-3.5 text-center text-2xl tracking-[0.6em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
-          </div>
-          <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 transition active:scale-[0.98]">
-            Acessar Meus Veículos
-          </button>
+          <!-- Form Equipe -->
+          <form id="form-login-equipe" onsubmit="app.loginEquipe(event)" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Selecione o Usuário</label>
+              <select id="login-usuario-select" class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0066FF]">
+                <option value="ADMIN">Administrador (Acesso Total)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Senha (4 dígitos)</label>
+              <input id="login-equipe-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required
+                class="w-full px-4 py-3.5 text-center text-2xl tracking-[0.6em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white font-bold text-sm shadow-lg shadow-[#0066FF]/30 transition active:scale-[0.98]">
+              Entrar na Empresa
+            </button>
+          </form>
 
-          <div id="cliente-multi-match" class="hidden pt-2 space-y-2">
-            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Encontramos mais de um cadastro. Selecione o seu:</p>
-            <div id="cliente-multi-list" class="space-y-2"></div>
-          </div>
-        </form>
+          <!-- Form Cliente -->
+          <form id="form-login-cliente" onsubmit="app.loginCliente(event)" class="hidden space-y-4">
+            <div class="p-3.5 rounded-xl bg-brand-50 dark:bg-[#0066FF]/15 border border-brand-200 dark:border-[#00E5FF]/30 text-xs text-slate-700 dark:text-slate-200">
+              <i class="fa-solid fa-circle-info text-[#0066FF] dark:text-[#00E5FF] mr-1"></i>
+              Digite os <strong>4 últimos dígitos</strong> do seu número de celular cadastrado nesta empresa para acompanhar seus veículos e agendamentos.
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">4 últimos dígitos do celular</label>
+              <input id="login-cliente-pin" type="tel" inputmode="numeric" maxlength="4" placeholder="0000" required
+                class="w-full px-4 py-3.5 text-center text-2xl tracking-[0.6em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
+            </div>
+            <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 transition active:scale-[0.98]">
+              Acessar Meus Veículos
+            </button>
+
+            <div id="cliente-multi-match" class="hidden pt-2 space-y-2">
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Encontramos mais de um cadastro. Selecione o seu:</p>
+              <div id="cliente-multi-list" class="space-y-2"></div>
+            </div>
+          </form>
+        </div>
 
         <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            SaaS Nuvem Online
+            Firebase SaaS Online
           </span>
-          <button type="button" onclick="app.openMasterLoginModal()" class="hover:text-[#00E5FF] transition">MAAF Sistemas</button>
+          <button type="button" onclick="app.openMasterModal()" class="text-slate-400 hover:text-[#00E5FF] font-semibold transition flex items-center gap-1">
+            <i class="fa-solid fa-crown text-[10px]"></i>Painel Master MAAF
+          </button>
         </div>
       </div>
     </div>
@@ -179,44 +204,53 @@
         </div>
         <div class="min-w-0">
           <h2 id="sidebar-empresa" class="font-extrabold text-sm truncate">MAAF Lava Jato</h2>
+          <p id="sidebar-empresa-slug" class="text-[10px] font-mono text-[#0066FF] dark:text-[#00E5FF] truncate">maaf_padrao</p>
           <p id="sidebar-user-role" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Administrador</p>
         </div>
       </div>
       <nav id="desktop-nav" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
-      <div class="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-        <button onclick="app.toggleTheme()" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-          <i class="fa-solid fa-circle-half-stroke mr-1.5"></i>Tema
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <button onclick="app.openMasterModal()" class="w-full py-2 px-3 rounded-xl bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF] text-xs font-bold hover:bg-[#0066FF]/20 transition flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-crown"></i>Master SaaS
         </button>
-        <button onclick="app.logout()" class="py-2 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/20 transition" title="Sair">
-          <i class="fa-solid fa-right-from-bracket"></i>
-        </button>
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="app.toggleTheme()" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+            <i class="fa-solid fa-circle-half-stroke mr-1.5"></i>Tema
+          </button>
+          <button onclick="app.logout()" class="py-2 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/20 transition" title="Sair">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
       </div>
     </aside>
 
     <!-- CONTEÚDO PRINCIPAL -->
     <div class="flex-1 md:pl-64 flex flex-col min-h-screen">
 
-      <!-- HEADER MOBILE / TOPO (COM SAFE-AREA P/ NOTCH E FUNDO SÓLIDO) -->
-      <header class="sticky top-0 z-20 bg-white dark:bg-[#04163D] border-b border-slate-200 dark:border-[#0066FF]/30 px-4 pb-3 safe-top flex items-center justify-between shadow-sm">
+      <!-- HEADER MOBILE / TOPO -->
+      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/40 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+          <div class="md:hidden w-10 h-10 rounded-xl bg-[#02102E] border border-[#00E5FF]/30 p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
             <img src="./logo.png" alt="MAAF Lava Jato" class="w-full h-full object-contain rounded-lg"
                  onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" />
             <i class="fa-solid fa-car-side text-[#00E5FF] hidden"></i>
           </div>
           <div class="min-w-0">
             <h1 id="header-title" class="text-base font-extrabold truncate">Pátio</h1>
-            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-300 truncate">Tempo real</p>
+            <p id="header-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Tempo real</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <span id="header-empresa-pill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF]">
-            <i class="fa-solid fa-store text-[10px]"></i><span id="header-empresa-nome">Unidade</span>
+          <span id="header-empresa-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF]">
+            maaf_padrao
           </span>
+          <button onclick="app.openMasterModal()" class="md:hidden w-9 h-9 rounded-xl bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF] flex items-center justify-center" title="Painel Master">
+            <i class="fa-solid fa-crown text-xs"></i>
+          </button>
           <button onclick="app.toggleTheme()" class="md:hidden w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
             <i class="fa-solid fa-circle-half-stroke"></i>
           </button>
-          <button onclick="app.logout()" class="md:hidden w-9 h-9 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center" title="Sair">
+          <button onclick="app.logout()" class="md:hidden w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center" title="Sair">
             <i class="fa-solid fa-right-from-bracket"></i>
           </button>
         </div>
@@ -226,13 +260,13 @@
       <main id="main-content" class="flex-1 p-4 pb-24 md:pb-8 max-w-6xl w-full mx-auto space-y-5"></main>
 
       <!-- MENU INFERIOR MOBILE -->
-      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-[#04163D] border-t border-slate-200 dark:border-[#0066FF]/30 px-2 pt-1.5 safe-bottom flex justify-around"></nav>
+      <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-2 pt-1.5 safe-bottom flex justify-around"></nav>
     </div>
   </div>
 
   <!-- MODAL GENÉRICO -->
   <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-    <div id="modal-box" class="w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div id="modal-box" class="w-full sm:max-w-xl bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
         <h3 id="modal-title" class="text-base font-extrabold">Modal</h3>
         <button onclick="app.closeModal()" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white">
@@ -248,15 +282,18 @@
     <img id="lightbox-img" src="" alt="Foto" class="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain" />
   </div>
 
-  <!-- SCRIPT PRINCIPAL + FIREBASE -->
+  <!-- ÁREA DE IMPRESSÃO -->
+  <div id="print-area"></div>
+
+  <!-- SCRIPT PRINCIPAL + FIREBASE MULTI-EMPRESA -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, getDocs
+      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // =========================================================================
-    // CONFIGURAÇÕES OFICIAIS (FIREBASE + CLOUDINARY)
+    // CONFIGURAÇÕES OFICIAIS (FIREBASE + CLOUDINARY + MASTER SAAS)
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDZ2-BGLFWV_tckN9JPLb8ET4pwYggi4WI",
@@ -269,10 +306,24 @@
 
     const CLOUDINARY_CLOUD_NAME = "ortti51a";
     const CLOUDINARY_UPLOAD_PRESET = "maaflavajato";
-    const MASTER_SAAS_PIN = "9999";
+    const DEFAULT_EMPRESA_ID = "maaf_padrao";
+    const MASTER_PIN_KEY = "maaf_saas_master_pin";
 
     const fbApp = initializeApp(firebaseConfig);
     const db = getFirestore(fbApp);
+
+    function getMasterPin() {
+      return localStorage.getItem(MASTER_PIN_KEY) || "9999";
+    }
+
+    function slugifyEmpresa(raw) {
+      return String(raw || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+    }
 
     // =========================================================================
     // UTILITÁRIOS DE DATA E TEMPO
@@ -293,9 +344,8 @@
 
     const fmtDateOnlyBR = (ymd) => {
       if (!ymd) return '-';
-      const parts = String(ymd).slice(0, 10).split('-');
-      if (parts.length !== 3) return ymd;
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      const [y, m, d] = ymd.split('-');
+      return `${d}/${m}/${y}`;
     };
 
     function calcDuracaoLimpeza(inicioIso, fimIso) {
@@ -313,34 +363,29 @@
       return `${h}h ${m}min`;
     }
 
-    const slugify = (txt) => String(txt || '')
-      .toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '');
-
     // =========================================================================
-    // ESTADO GLOBAL MULTIEMPRESA
+    // ESTADO GLOBAL MULTI-EMPRESA
     // =========================================================================
     const state = {
-      empresas: [],
-      empresaId: '',
-      empresaDoc: null,
-      unsubs: [],
-      session: null, // { role: 'admin'|'lavador'|'cliente'|'master', empresaId, id, nome, comissao? }
+      session: null, // { role: 'admin'|'lavador'|'cliente', empresaId, id, nome, comissao? }
       currentTab: 'patio',
       patioFilter: 'ativos',
       searchClientes: '',
       financeiroDate: getLocalDateISO(),
-      config: {
+      selectedEmpresaId: DEFAULT_EMPRESA_ID,
+      masterAuthenticated: false,
+      empresas: [], // Coleção global 'empresas'
+      empresaAtual: {
+        empresaId: DEFAULT_EMPRESA_ID,
         nomeEmpresa: 'MAAF Lava Jato',
         whatsappEmpresa: '',
         endereco: '',
         adminPin: '1533',
         proximoNumeroOs: 1001,
-        fidelidadeAtiva: true,
-        fidelidadeMeta: 10
+        ativo: true,
+        motivoSuspensao: ''
       },
+      // Dados isolados da empresa selecionada (via empresaId)
       usuarios: [],
       clientes: [],
       veiculos: [],
@@ -351,6 +396,17 @@
       tempPhotos: [],
       tempStartPhotos: [],
       tempFinishPhotos: []
+    };
+
+    // Armazenamento bruto por coleção para filtrar com segurança por empresaId
+    const rawCollections = {
+      usuarios: [],
+      clientes: [],
+      veiculos: [],
+      servicos: [],
+      ordens: [],
+      agendamentos: [],
+      financeiro: []
     };
 
     const CHECKLIST_PADRAO = [
@@ -432,7 +488,11 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, cw, ch);
         ctx.drawImage(img, 0, 0, cw, ch);
-        return { dataUrl: canvas.toDataURL('image/jpeg', 0.92), width: cw, height: ch };
+        return {
+          dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+          width: cw,
+          height: ch
+        };
       };
 
       try {
@@ -446,7 +506,10 @@
               try { resolve(toDataFromImage(img)); } catch { resolve(null); }
               URL.revokeObjectURL(objUrl);
             };
-            img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(null); };
+            img.onerror = () => {
+              URL.revokeObjectURL(objUrl);
+              resolve(null);
+            };
             img.src = objUrl;
           });
           if (result) return result;
@@ -456,7 +519,9 @@
       return new Promise((resolve) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => { try { resolve(toDataFromImage(img)); } catch { resolve(null); } };
+        img.onload = () => {
+          try { resolve(toDataFromImage(img)); } catch { resolve(null); }
+        };
         img.onerror = () => resolve(null);
         img.src = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now();
       });
@@ -480,186 +545,215 @@
     }
 
     // =========================================================================
-    // MULTIEMPRESA: CARREGAMENTO E ISOLAMENTO POR empresaId
+    // ISOLAMENTO POR empresaId E SEED INICIAL
     // =========================================================================
-    function clearEmpresaListeners() {
-      state.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
-      state.unsubs = [];
-    }
+    function applyEmpresaFilterToState() {
+      const eid = state.selectedEmpresaId || DEFAULT_EMPRESA_ID;
+      const empDoc = state.empresas.find(e => e.id === eid || e.empresaId === eid);
 
-    async function seedServicosEmpresa(empId) {
-      const qServ = query(collection(db, 'servicos'), where('empresaId', '==', empId));
-      const snap = await getDocs(qServ);
-      if (snap.empty) {
-        const iniciais = [
-          { empresaId: empId, nome: 'Lavagem Simples', categoria: 'Lavagem', precos: { P: 45, M: 55, G: 70, GG: 90 }, ativo: true },
-          { empresaId: empId, nome: 'Lavagem Completa c/ Cera', categoria: 'Lavagem', precos: { P: 70, M: 85, G: 100, GG: 130 }, ativo: true },
-          { empresaId: empId, nome: 'Higienização Interna', categoria: 'Estética', precos: { P: 180, M: 220, G: 260, GG: 320 }, ativo: true },
-          { empresaId: empId, nome: 'Polimento Técnico', categoria: 'Estética', precos: { P: 350, M: 420, G: 500, GG: 600 }, ativo: true },
-          { empresaId: empId, nome: 'Vitrificação de Pintura', categoria: 'Estética', precos: { P: 700, M: 850, G: 1000, GG: 1200 }, ativo: true }
-        ];
-        for (const s of iniciais) await addDoc(collection(db, 'servicos'), s);
-      }
-    }
-
-    function bindEmpresaData(empId) {
-      clearEmpresaListeners();
-      state.empresaId = empId;
-      localStorage.setItem('maaf_auto_last_empresa', empId);
-
-      const empObj = state.empresas.find(e => e.id === empId);
-      state.empresaDoc = empObj || null;
-      updateEmpresaUI();
-
-      // Config isolada por empresa: config/empresa_{empresaId}
-      const cfgRef = doc(db, 'config', `empresa_${empId}`);
-      state.unsubs.push(onSnapshot(cfgRef, async (snap) => {
-        if (!snap.exists()) {
-          const baseCfg = {
-            empresaId: empId,
-            nomeEmpresa: empObj?.nome || 'MAAF Lava Jato',
-            whatsappEmpresa: empObj?.whatsapp || '',
-            endereco: empObj?.cidade || '',
-            adminPin: empObj?.adminPin || '1533',
-            proximoNumeroOs: 1001,
-            fidelidadeAtiva: true,
-            fidelidadeMeta: 10
-          };
-          await setDoc(cfgRef, baseCfg);
-          state.config = baseCfg;
-        } else {
-          state.config = { ...state.config, ...snap.data() };
-        }
-        updateEmpresaUI();
-        if (state.session && state.currentTab === 'config') renderCurrentTab();
-      }));
-
-      // Coleções filtradas por empresaId
-      state.unsubs.push(onSnapshot(query(collection(db, 'usuarios'), where('empresaId', '==', empId)), (snap) => {
-        state.usuarios = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-        populateLoginUsers();
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'clientes'), where('empresaId', '==', empId)), (snap) => {
-        state.clientes = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'veiculos'), where('empresaId', '==', empId)), (snap) => {
-        state.veiculos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'servicos'), where('empresaId', '==', empId)), (snap) => {
-        state.servicos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'ordens_servico'), where('empresaId', '==', empId)), (snap) => {
-        state.ordens = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.dataEntrada || '').localeCompare(a.dataEntrada || ''));
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'agendamentos'), where('empresaId', '==', empId)), (snap) => {
-        state.agendamentos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.dataHora || '').localeCompare(b.dataHora || ''));
-        if (state.session) renderCurrentTab();
-      }));
-
-      state.unsubs.push(onSnapshot(query(collection(db, 'financeiro'), where('empresaId', '==', empId)), (snap) => {
-        state.financeiro = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.data || '').localeCompare(a.data || ''));
-        if (state.session) renderCurrentTab();
-      }));
-
-      seedServicosEmpresa(empId);
-    }
-
-    function updateEmpresaUI() {
-      const emp = state.empresas.find(e => e.id === state.empresaId);
-      state.empresaDoc = emp || state.empresaDoc;
-      const nome = state.config.nomeEmpresa || emp?.nome || 'MAAF Lava Jato';
-
-      const loginTitle = document.getElementById('login-empresa-nome');
-      const sideTitle = document.getElementById('sidebar-empresa');
-      const pillTitle = document.getElementById('header-empresa-nome');
-      if (loginTitle) loginTitle.textContent = nome;
-      if (sideTitle) sideTitle.textContent = nome;
-      if (pillTitle) pillTitle.textContent = nome;
-
-      // Bloqueio automático se a empresa estiver suspensa (ativo === false)
-      const suspBanner = document.getElementById('login-empresa-status-banner');
-      if (emp && emp.ativo === false) {
-        if (suspBanner) suspBanner.classList.remove('hidden');
-        if (state.session && state.session.role !== 'master') {
-          toast('O acesso desta empresa foi suspenso.', 'error');
-          app.logout();
-        }
+      if (empDoc) {
+        state.empresaAtual = {
+          empresaId: empDoc.empresaId || empDoc.id,
+          nomeEmpresa: empDoc.nomeEmpresa || 'MAAF Lava Jato',
+          whatsappEmpresa: empDoc.whatsappEmpresa || '',
+          endereco: empDoc.endereco || '',
+          adminPin: String(empDoc.adminPin || '1533'),
+          proximoNumeroOs: Number(empDoc.proximoNumeroOs || 1001),
+          ativo: empDoc.ativo !== false,
+          motivoSuspensao: empDoc.motivoSuspensao || ''
+        };
       } else {
-        if (suspBanner) suspBanner.classList.add('hidden');
+        state.empresaAtual = {
+          empresaId: eid,
+          nomeEmpresa: eid === DEFAULT_EMPRESA_ID ? 'MAAF Lava Jato' : eid,
+          whatsappEmpresa: '',
+          endereco: '',
+          adminPin: '1533',
+          proximoNumeroOs: 1001,
+          ativo: true,
+          motivoSuspensao: ''
+        };
+      }
+
+      // Filtra estritamente por empresaId
+      state.usuarios = rawCollections.usuarios
+        .filter(u => u.empresaId === eid)
+        .sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
+
+      state.clientes = rawCollections.clientes
+        .filter(c => c.empresaId === eid)
+        .sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
+
+      state.veiculos = rawCollections.veiculos
+        .filter(v => v.empresaId === eid);
+
+      state.servicos = rawCollections.servicos
+        .filter(s => s.empresaId === eid)
+        .sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
+
+      state.ordens = rawCollections.ordens
+        .filter(o => o.empresaId === eid)
+        .sort((a,b) => (b.dataEntrada || '').localeCompare(a.dataEntrada || ''));
+
+      state.agendamentos = rawCollections.agendamentos
+        .filter(a => a.empresaId === eid)
+        .sort((a,b) => (a.dataHora || '').localeCompare(b.dataHora || ''));
+
+      state.financeiro = rawCollections.financeiro
+        .filter(f => f.empresaId === eid)
+        .sort((a,b) => (b.data || '').localeCompare(a.data || ''));
+
+      updateEmpresaLoginUI();
+      populateLoginUsers();
+
+      // Se a sessão ativa pertencer a uma empresa que foi suspensa, força saída e bloqueia
+      if (state.session && state.session.empresaId === eid && !state.empresaAtual.ativo) {
+        toast('Acesso da empresa suspenso pelo administrador SaaS.', 'error');
+        window.app.logout();
+        return;
+      }
+
+      if (state.session) {
+        document.getElementById('sidebar-empresa').textContent = state.empresaAtual.nomeEmpresa;
+        document.getElementById('sidebar-empresa-slug').textContent = state.empresaAtual.empresaId;
+        document.getElementById('header-empresa-badge').textContent = state.empresaAtual.empresaId;
+        renderCurrentTab();
       }
     }
 
+    async function seedServicosPadraoEmpresa(empresaId) {
+      const iniciais = [
+        { empresaId, nome: 'Lavagem Simples', categoria: 'Lavagem', precos: { P: 45, M: 55, G: 70, GG: 90 }, ativo: true },
+        { empresaId, nome: 'Lavagem Completa c/ Cera', categoria: 'Lavagem', precos: { P: 70, M: 85, G: 100, GG: 130 }, ativo: true },
+        { empresaId, nome: 'Higienização Interna', categoria: 'Estética', precos: { P: 180, M: 220, G: 260, GG: 320 }, ativo: true },
+        { empresaId, nome: 'Polimento Técnico', categoria: 'Estética', precos: { P: 350, M: 420, G: 500, GG: 600 }, ativo: true },
+        { empresaId, nome: 'Vitrificação de Pintura', categoria: 'Estética', precos: { P: 700, M: 850, G: 1000, GG: 1200 }, ativo: true }
+      ];
+      for (const s of iniciais) {
+        await addDoc(collection(db, 'servicos'), s);
+      }
+    }
+
+    function updateEmpresaLoginUI() {
+      const sel = document.getElementById('login-empresa-select');
+      const slugInput = document.getElementById('login-empresa-slug');
+      if (sel) {
+        sel.innerHTML = state.empresas.length > 0
+          ? state.empresas.map(e => {
+              const id = e.empresaId || e.id;
+              const st = e.ativo === false ? ' [SUSPENSA]' : '';
+              return `<option value="${id}" ${id === state.selectedEmpresaId ? 'selected' : ''}>${e.nomeEmpresa || id} (${id})${st}</option>`;
+            }).join('')
+          : `<option value="${DEFAULT_EMPRESA_ID}">MAAF Lava Jato (${DEFAULT_EMPRESA_ID})</option>`;
+        sel.value = state.selectedEmpresaId;
+      }
+      if (slugInput && document.activeElement !== slugInput) {
+        slugInput.value = state.selectedEmpresaId;
+      }
+
+      document.getElementById('login-empresa-nome').textContent = state.empresaAtual.nomeEmpresa;
+      document.getElementById('login-empresa-sub').textContent = `Unidade: ${state.empresaAtual.empresaId}`;
+
+      const pill = document.getElementById('login-empresa-status-pill');
+      const suspBanner = document.getElementById('empresa-suspensa-banner');
+      const authContainer = document.getElementById('login-auth-container');
+
+      if (state.empresaAtual.ativo === false) {
+        pill.textContent = 'Suspensa';
+        pill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-500';
+        suspBanner.classList.remove('hidden');
+        document.getElementById('empresa-suspensa-motivo').textContent =
+          state.empresaAtual.motivoSuspensao || 'Esta empresa está suspensa/inativa no sistema. Fale com o suporte da MAAF Sistemas para reativar.';
+        authContainer.classList.add('hidden');
+      } else {
+        pill.textContent = 'Ativa';
+        pill.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500';
+        suspBanner.classList.add('hidden');
+        authContainer.classList.remove('hidden');
+      }
+    }
+
+    // =========================================================================
+    // INICIALIZAÇÃO DO BANCO E LISTENERS EM TEMPO REAL
+    // =========================================================================
     async function initDatabase() {
       try {
-        // Garante empresa padrão "matriz" caso a coleção empresas esteja vazia
-        const empCol = collection(db, 'empresas');
-        const empSnap = await getDocs(empCol);
-        if (empSnap.empty) {
-          await setDoc(doc(db, 'empresas', 'matriz'), {
-            nome: 'MAAF Lava Jato (Matriz)',
-            slug: 'matriz',
-            responsavel: 'Administrador',
-            whatsapp: '',
-            cidade: '',
-            plano: 'Pro',
+        // Verifica parâmetro ?empresa= na URL ou última empresa salva
+        const params = new URLSearchParams(window.location.search);
+        const urlEmpresa = slugifyEmpresa(params.get('empresa'));
+        const savedEmpresa = slugifyEmpresa(localStorage.getItem('maaf_auto_last_empresa'));
+        state.selectedEmpresaId = urlEmpresa || savedEmpresa || DEFAULT_EMPRESA_ID;
+        localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
+
+        // Garante existência da empresa padrão 'maaf_padrao' caso coleção esteja vazia
+        const padraoRef = doc(db, 'empresas', DEFAULT_EMPRESA_ID);
+        const padraoSnap = await getDoc(padraoRef);
+        if (!padraoSnap.exists()) {
+          await setDoc(padraoRef, {
+            empresaId: DEFAULT_EMPRESA_ID,
+            nomeEmpresa: 'MAAF Lava Jato',
+            whatsappEmpresa: '',
+            endereco: '',
+            adminPin: '1533',
+            proximoNumeroOs: 1001,
             ativo: true,
+            motivoSuspensao: '',
             criadoEm: new Date().toISOString()
           });
         }
 
-        onSnapshot(empCol, (snap) => {
-          state.empresas = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-          populateEmpresasSelect();
-          updateEmpresaUI();
-          if (state.session?.role === 'master') renderCurrentTab();
+        // Listener global de empresas
+        onSnapshot(collection(db, 'empresas'), async (snap) => {
+          state.empresas = snap.docs.map(d => ({ id: d.id, empresaId: d.data().empresaId || d.id, ...d.data() }))
+            .sort((a,b) => (a.nomeEmpresa || '').localeCompare(b.nomeEmpresa || ''));
+
+          // Se a empresa selecionada na URL não existir ainda, mantém padrão ativa
+          if (!state.empresas.some(e => (e.empresaId || e.id) === state.selectedEmpresaId) && state.empresas.length > 0) {
+            if (!urlEmpresa) {
+              state.selectedEmpresaId = state.empresas[0].empresaId || state.empresas[0].id;
+            }
+          }
+          applyEmpresaFilterToState();
         });
 
-        // Verifica parâmetro ?empresa=slug na URL ou último acesso
-        const params = new URLSearchParams(window.location.search);
-        const urlEmp = slugify(params.get('empresa'));
-        const savedSessionRaw = localStorage.getItem('maaf_auto_session');
-        const savedSession = savedSessionRaw ? JSON.parse(savedSessionRaw) : null;
-        const lastEmp = urlEmp || savedSession?.empresaId || localStorage.getItem('maaf_auto_last_empresa') || 'matriz';
+        // Listeners das demais coleções filtradas estritamente por empresaId
+        const bindFilteredCollection = (rawKey, colName) => {
+          onSnapshot(collection(db, colName), (snap) => {
+            rawCollections[rawKey] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            applyEmpresaFilterToState();
+          });
+        };
 
-        const freshEmpSnap = await getDocs(empCol);
-        state.empresas = freshEmpSnap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
-        populateEmpresasSelect();
+        bindFilteredCollection('usuarios', 'usuarios');
+        bindFilteredCollection('clientes', 'clientes');
+        bindFilteredCollection('veiculos', 'veiculos');
+        bindFilteredCollection('ordens', 'ordens_servico');
+        bindFilteredCollection('agendamentos', 'agendamentos');
+        bindFilteredCollection('financeiro', 'financeiro');
 
-        const targetEmp = state.empresas.find(e => e.id === lastEmp) ? lastEmp : (state.empresas[0]?.id || 'matriz');
-        bindEmpresaData(targetEmp);
+        onSnapshot(collection(db, 'servicos'), async (snap) => {
+          rawCollections.servicos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          const temDaEmpresa = rawCollections.servicos.some(s => s.empresaId === state.selectedEmpresaId);
+          if (!temDaEmpresa && state.selectedEmpresaId === DEFAULT_EMPRESA_ID) {
+            await seedServicosPadraoEmpresa(DEFAULT_EMPRESA_ID);
+            return;
+          }
+          applyEmpresaFilterToState();
+        });
 
         if (localStorage.getItem('maaf_auto_theme') === 'light') {
           document.documentElement.classList.remove('dark');
         }
 
+        const savedSession = localStorage.getItem('maaf_auto_session');
         if (savedSession) {
-          state.session = savedSession;
-          if (savedSession.role === 'master') {
-            enterApp();
-          } else {
-            const empAtual = state.empresas.find(e => e.id === savedSession.empresaId);
-            if (empAtual && empAtual.ativo === false) {
-              localStorage.removeItem('maaf_auto_session');
-              state.session = null;
-              showLogin();
-            } else {
-              enterApp();
-            }
-          }
+          const parsed = JSON.parse(savedSession);
+          state.selectedEmpresaId = parsed.empresaId || state.selectedEmpresaId;
+          state.session = parsed;
+          enterApp();
         } else {
           showLogin();
         }
-
         document.getElementById('loading-screen').classList.add('hidden');
       } catch (err) {
         console.error(err);
@@ -667,22 +761,16 @@
       }
     }
 
-    function populateEmpresasSelect() {
-      const sel = document.getElementById('login-empresa-select');
-      if (!sel) return;
-      sel.innerHTML = state.empresas.map(e =>
-        `<option value="${e.id}" ${e.id === state.empresaId ? 'selected' : ''}>${e.nome}${e.ativo === false ? ' [SUSPENSA]' : ''}</option>`
-      ).join('');
-    }
-
     function populateLoginUsers() {
       const sel = document.getElementById('login-usuario-select');
       if (!sel) return;
       const current = sel.value;
       const ativos = state.usuarios.filter(u => u.ativo !== false);
-      sel.innerHTML = `<option value="ADMIN">Administrador (Acesso Total)</option>` +
+      sel.innerHTML = `<option value="ADMIN">Administrador (${state.empresaAtual.nomeEmpresa})</option>` +
         ativos.map(u => `<option value="${u.id}">${u.nome} (Lavador)</option>`).join('');
-      if (current) sel.value = current;
+      if (current && Array.from(sel.options).some(o => o.value === current)) {
+        sel.value = current;
+      }
     }
 
     function showLogin() {
@@ -691,22 +779,24 @@
       document.getElementById('login-equipe-pin').value = '';
       document.getElementById('login-cliente-pin').value = '';
       document.getElementById('cliente-multi-match').classList.add('hidden');
-      populateEmpresasSelect();
-      updateEmpresaUI();
+      updateEmpresaLoginUI();
     }
 
     function enterApp() {
+      if (state.empresaAtual.ativo === false) {
+        showLogin();
+        toast('Empresa suspensa/inativa.', 'error');
+        return;
+      }
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
-      const roleLabels = { admin: 'Administrador', lavador: 'Lavador', cliente: 'Área do Cliente', master: 'Master SaaS' };
+      document.getElementById('sidebar-empresa').textContent = state.empresaAtual.nomeEmpresa;
+      document.getElementById('sidebar-empresa-slug').textContent = state.empresaAtual.empresaId;
+      document.getElementById('header-empresa-badge').textContent = state.empresaAtual.empresaId;
+
+      const roleLabels = { admin: 'Administrador', lavador: 'Lavador', cliente: 'Área do Cliente' };
       document.getElementById('sidebar-user-role').textContent = `${state.session.nome} • ${roleLabels[state.session.role]}`;
-      if (state.session.role === 'master') {
-        state.currentTab = 'master_empresas';
-      } else if (state.session.role === 'cliente') {
-        state.currentTab = 'cliente_home';
-      } else {
-        state.currentTab = 'patio';
-      }
+      state.currentTab = state.session.role === 'cliente' ? 'cliente_home' : 'patio';
       renderNavigation();
       renderCurrentTab();
     }
@@ -716,11 +806,6 @@
     // =========================================================================
     function getNavItems() {
       const r = state.session?.role;
-      if (r === 'master') {
-        return [
-          { id: 'master_empresas', label: 'Empresas SaaS', icon: 'fa-building' }
-        ];
-      }
       if (r === 'admin') {
         return [
           { id: 'patio', label: 'Pátio', icon: 'fa-car-side' },
@@ -775,14 +860,9 @@
       const subEl = document.getElementById('header-subtitle');
 
       switch (state.currentTab) {
-        case 'master_empresas':
-          titleEl.textContent = 'Gestão de Empresas (SaaS)';
-          subEl.textContent = `${state.empresas.length} unidade(s) cadastrada(s)`;
-          main.innerHTML = renderMasterEmpresas();
-          break;
         case 'patio':
           titleEl.textContent = 'Pátio em Tempo Real';
-          subEl.textContent = `${state.ordens.filter(o => o.status !== 'entregue').length} veículos no local`;
+          subEl.textContent = `${state.empresaAtual.nomeEmpresa} • ${state.ordens.filter(o => o.status !== 'entregue').length} no pátio`;
           main.innerHTML = renderPatio();
           break;
         case 'agenda':
@@ -791,7 +871,7 @@
           main.innerHTML = renderAgenda();
           break;
         case 'clientes':
-          titleEl.textContent = 'Clientes, Fidelidade & Planos';
+          titleEl.textContent = 'Clientes & Veículos';
           subEl.textContent = `${state.clientes.length} clientes • ${state.veiculos.length} veículos`;
           main.innerHTML = renderClientes();
           break;
@@ -806,13 +886,13 @@
           main.innerHTML = renderMinhasComissoes();
           break;
         case 'config':
-          titleEl.textContent = 'Configurações da Unidade';
-          subEl.textContent = 'Equipe, fidelidade, catálogo e link de acesso';
+          titleEl.textContent = 'Configurações da Empresa';
+          subEl.textContent = `ID: ${state.empresaAtual.empresaId}`;
           main.innerHTML = renderConfig();
           break;
         case 'cliente_home':
           titleEl.textContent = `Olá, ${state.session.nome.split(' ')[0]}`;
-          subEl.textContent = state.config.nomeEmpresa || 'Acompanhe seus veículos';
+          subEl.textContent = state.empresaAtual.nomeEmpresa;
           main.innerHTML = renderClienteHome();
           break;
         case 'cliente_historico':
@@ -826,77 +906,6 @@
           main.innerHTML = renderClienteAgendar();
           break;
       }
-    }
-
-    // -------------------------------------------------------------------------
-    // PAINEL MASTER SAAS (MAAF SISTEMAS — GERENCIAR EMPRESAS CLIENTES)
-    // -------------------------------------------------------------------------
-    function renderMasterEmpresas() {
-      const ativas = state.empresas.filter(e => e.ativo !== false).length;
-      const suspensas = state.empresas.length - ativas;
-      const baseUrl = window.location.origin + window.location.pathname;
-
-      return `
-        <div class="grid grid-cols-3 gap-3">
-          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 uppercase">Total Unidades</p>
-            <p class="text-2xl font-extrabold text-[#0066FF] dark:text-[#00E5FF] mt-1">${state.empresas.length}</p>
-          </div>
-          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 uppercase">Ativas</p>
-            <p class="text-2xl font-extrabold text-emerald-500 mt-1">${ativas}</p>
-          </div>
-          <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 uppercase">Suspensas</p>
-            <p class="text-2xl font-extrabold text-rose-500 mt-1">${suspensas}</p>
-          </div>
-        </div>
-
-        <div class="flex justify-between items-center">
-          <p class="text-xs text-slate-400">Cadastre e controle o status das empresas compradoras.</p>
-          <button onclick="app.openEmpresaSaasModal()" class="px-4 py-2.5 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shadow-lg">
-            <i class="fa-solid fa-plus mr-1.5"></i>Nova Empresa Cliente
-          </button>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          ${state.empresas.map(emp => {
-            const ativo = emp.ativo !== false;
-            const linkDireto = `${baseUrl}?empresa=${emp.id}`;
-            return `
-              <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${ativo ? 'border-slate-200 dark:border-slate-800' : 'border-rose-500/50'} flex flex-col justify-between gap-3">
-                <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <span class="px-2 py-0.5 rounded bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF] font-mono text-[11px] font-bold">Código: ${emp.id}</span>
-                      <h3 class="text-base font-extrabold mt-1.5">${emp.nome}</h3>
-                      <p class="text-xs text-slate-500">${emp.responsavel || 'Responsável N/I'} • ${emp.whatsapp || 'Sem WhatsApp'} • ${emp.cidade || ''}</p>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${ativo ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">
-                      ${ativo ? 'Ativa' : 'Suspensa'}
-                    </span>
-                  </div>
-                  <div class="mt-3 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between gap-2 text-[11px]">
-                    <span class="truncate font-mono text-slate-500">${linkDireto}</span>
-                    <button onclick="app.copyText('${linkDireto}')" class="px-2.5 py-1 rounded-lg bg-[#0066FF] text-white font-bold shrink-0">Copiar Link</button>
-                  </div>
-                </div>
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
-                  <button onclick="app.acessarComoAdminEmpresa('${emp.id}')" class="flex-1 py-2 px-3 rounded-xl bg-[#0066FF] text-white text-xs font-bold">
-                    <i class="fa-solid fa-right-to-bracket mr-1"></i>Acessar Painel
-                  </button>
-                  <button onclick="app.toggleEmpresaStatus('${emp.id}', ${!ativo})" class="py-2 px-3 rounded-xl ${ativo ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'} text-xs font-bold">
-                    ${ativo ? 'Suspender' : 'Reativar'}
-                  </button>
-                  <button onclick="app.openEmpresaSaasModal('${emp.id}')" class="py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
-                    <i class="fa-solid fa-pen"></i>
-                  </button>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
     }
 
     // -------------------------------------------------------------------------
@@ -995,8 +1004,6 @@
 
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
                       ${(os.itens || []).map(i => `<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium">${i.nome}</span>`).join('')}
-                      ${os.tipoBeneficio === 'plano' ? `<span class="px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-500 text-[11px] font-bold"><i class="fa-solid fa-calendar-check mr-1"></i>Plano Mensal</span>` : ''}
-                      ${os.tipoBeneficio === 'fidelidade' ? `<span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-500 text-[11px] font-bold"><i class="fa-solid fa-award mr-1"></i>Cortesia Fidelidade</span>` : ''}
                     </div>
 
                     <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -1035,7 +1042,7 @@
                       </button>
                       ${isAdmin ? `
                         <button onclick="app.openFinalizarOsModal('${os.id}')" class="py-2 px-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold transition">
-                          <i class="fa-solid fa-check-double mr-1"></i>${Number(os.valorTotal || 0) === 0 ? 'Entregar' : 'Receber'}
+                          <i class="fa-solid fa-check-double mr-1"></i>Receber
                         </button>
                       ` : ''}
                     ` : ''}
@@ -1103,13 +1110,10 @@
     }
 
     // -------------------------------------------------------------------------
-    // TELA 3: CLIENTES, MÚLTIPLOS VEÍCULOS, PLANO MENSAL E FIDELIDADE
+    // TELA 3: CLIENTES & MÚLTIPLOS VEÍCULOS (1 PARA N)
     // -------------------------------------------------------------------------
     function renderClientes() {
       const q = (state.searchClientes || '').toLowerCase();
-      const metaFid = Number(state.config.fidelidadeMeta || 10);
-      const fidAtiva = state.config.fidelidadeAtiva !== false;
-
       const filtrados = state.clientes.filter(c => {
         const veics = state.veiculos.filter(v => v.clienteId === c.id);
         const matchCliente = (c.nome || '').toLowerCase().includes(q) || (c.whatsapp || '').includes(q);
@@ -1137,11 +1141,6 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${filtrados.map(c => {
               const veics = state.veiculos.filter(v => v.clienteId === c.id);
-              const selos = Number(c.fidelidadeSelos || 0);
-              const temCortesia = fidAtiva && selos >= metaFid;
-              const plano = c.planoMensal;
-              const saldoPlano = plano?.ativo ? Number(plano.saldoRestante || 0) : 0;
-
               return `
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-3">
                   <div class="flex items-start justify-between gap-2">
@@ -1153,9 +1152,6 @@
                       </p>
                     </div>
                     <div class="flex gap-1.5">
-                      <button onclick="app.openPlanoMensalModal('${c.id}')" class="px-2.5 h-8 rounded-lg bg-cyan-500/15 text-cyan-600 dark:text-[#00E5FF] text-[11px] font-bold hover:bg-cyan-500/25" title="Gerenciar Plano Mensal">
-                        <i class="fa-solid fa-calendar-check mr-1"></i>Plano
-                      </button>
                       <button onclick="app.openClienteModal('${c.id}')" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-[#0066FF]" title="Editar Cliente">
                         <i class="fa-solid fa-pen text-xs"></i>
                       </button>
@@ -1165,38 +1161,6 @@
                     </div>
                   </div>
 
-                  <!-- Badges de Plano Mensal & Cartão Fidelidade -->
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                      <div>
-                        <p class="text-[10px] font-bold uppercase text-slate-400">Plano Mensal</p>
-                        ${plano?.ativo ? `
-                          <p class="text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF]">${plano.nome} (${saldoPlano}/${plano.qtdTotal})</p>
-                          ${plano.validade ? `<p class="text-[10px] text-slate-500">Válido até ${fmtDateOnlyBR(plano.validade)}</p>` : ''}
-                        ` : `<p class="text-xs text-slate-400">Sem plano ativo</p>`}
-                      </div>
-                      <button onclick="app.openPlanoMensalModal('${c.id}')" class="text-[11px] font-bold text-[#0066FF] dark:text-[#00E5FF] hover:underline">
-                        ${plano?.ativo ? 'Gerir' : '+ Ativar'}
-                      </button>
-                    </div>
-
-                    ${fidAtiva ? `
-                      <div class="p-2.5 rounded-xl ${temCortesia ? 'bg-amber-500/15 border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-100 dark:border-slate-800'} border flex items-center justify-between">
-                        <div>
-                          <p class="text-[10px] font-bold uppercase text-slate-400">Cartão Fidelidade</p>
-                          <p class="text-xs font-extrabold ${temCortesia ? 'text-amber-500' : ''}">
-                            <i class="fa-solid fa-award text-amber-500 mr-1"></i>${selos} / ${metaFid} selos
-                          </p>
-                          ${temCortesia ? `<p class="text-[10px] font-bold text-emerald-500">Cortesia liberada!</p>` : ''}
-                        </div>
-                        <button onclick="app.ajustarSelosFidelidade('${c.id}')" class="text-[11px] font-bold text-slate-500 hover:text-amber-500" title="Ajustar selos">
-                          <i class="fa-solid fa-sliders"></i>
-                        </button>
-                      </div>
-                    ` : ''}
-                  </div>
-
-                  <!-- Veículos Vinculados (1 para N) -->
                   <div class="space-y-1.5">
                     <div class="flex items-center justify-between">
                       <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Veículos Vinculados (${veics.length})</span>
@@ -1266,7 +1230,7 @@
                 class="mt-0.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
             </div>
             <div class="hidden sm:block pl-3 border-l border-slate-200 dark:border-slate-800">
-              <p class="text-[10px] font-bold uppercase text-slate-400">Saldo Acumulado Geral</p>
+              <p class="text-[10px] font-bold uppercase text-slate-400">Saldo Acumulado</p>
               <p class="text-sm font-extrabold text-[#0066FF] dark:text-[#00E5FF]">${fmtBRL(saldoGeral)}</p>
             </div>
           </div>
@@ -1374,49 +1338,31 @@
     }
 
     // -------------------------------------------------------------------------
-    // TELA 5: CONFIGURAÇÕES DA UNIDADE (ADMIN)
+    // TELA 5: CONFIGURAÇÕES (ADMIN DA EMPRESA)
     // -------------------------------------------------------------------------
     function renderConfig() {
-      const linkUnidade = `${window.location.origin}${window.location.pathname}?empresa=${state.empresaId}`;
       return `
-        <div class="p-4 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="min-w-0">
-            <p class="text-[11px] font-extrabold uppercase text-[#0066FF] dark:text-[#00E5FF]">Link Direto desta Unidade (${state.empresaId})</p>
-            <p class="text-xs font-mono truncate text-slate-600 dark:text-slate-300 mt-0.5">${linkUnidade}</p>
-          </div>
-          <button onclick="app.copyText('${linkUnidade}')" class="px-4 py-2 rounded-xl bg-[#0066FF] text-white text-xs font-bold shrink-0">
-            <i class="fa-solid fa-copy mr-1"></i>Copiar Link
-          </button>
-        </div>
-
         <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-          <h3 class="text-sm font-extrabold"><i class="fa-solid fa-building text-[#0066FF] dark:text-[#00E5FF] mr-2"></i>Dados do Estabelecimento, Fidelidade & Senha Admin</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold"><i class="fa-solid fa-building text-[#0066FF] dark:text-[#00E5FF] mr-2"></i>Dados da Empresa & Senha Admin</h3>
+            <span class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[#0066FF]/10 text-[#0066FF] dark:text-[#00E5FF] font-bold">${state.empresaAtual.empresaId}</span>
+          </div>
           <form onsubmit="app.saveConfig(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="text-[11px] font-bold text-slate-500 uppercase">Nome do Lava Jato</label>
-              <input id="cfg-nome" type="text" value="${state.config.nomeEmpresa || ''}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+              <label class="text-[11px] font-bold text-slate-500 uppercase">Nome da Empresa</label>
+              <input id="cfg-nome" type="text" value="${state.empresaAtual.nomeEmpresa || ''}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase">WhatsApp da Empresa</label>
-              <input id="cfg-whats" type="tel" value="${state.config.whatsappEmpresa || ''}" oninput="this.value=app.maskPhone(this.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+              <input id="cfg-whats" type="tel" value="${state.empresaAtual.whatsappEmpresa || ''}" oninput="this.value=app.maskPhone(this.value)" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
             </div>
             <div>
-              <label class="text-[11px] font-bold text-slate-500 uppercase">Endereço Comercial (cabeçalho do PDF)</label>
-              <input id="cfg-end" type="text" value="${state.config.endereco || ''}" placeholder="Rua, número, bairro - Cidade" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
+              <label class="text-[11px] font-bold text-slate-500 uppercase">Endereço (para Recibo PDF)</label>
+              <input id="cfg-end" type="text" value="${state.empresaAtual.endereco || ''}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
             </div>
             <div>
               <label class="text-[11px] font-bold text-slate-500 uppercase">Senha do Admin (4 dígitos)</label>
-              <input id="cfg-pin" type="tel" inputmode="numeric" maxlength="4" value="${state.config.adminPin || '1533'}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-mono font-bold" />
-            </div>
-            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
-              <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
-                <input id="cfg-fid-ativa" type="checkbox" ${state.config.fidelidadeAtiva !== false ? 'checked' : ''} />
-                <span>Cartão Fidelidade Digital Ativo</span>
-              </label>
-            </div>
-            <div>
-              <label class="text-[11px] font-bold text-slate-500 uppercase">Lavagens p/ Ganhar Cortesia</label>
-              <input id="cfg-fid-meta" type="number" min="2" max="50" value="${state.config.fidelidadeMeta || 10}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold" />
+              <input id="cfg-pin" type="tel" inputmode="numeric" maxlength="4" value="${state.empresaAtual.adminPin || '1533'}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-mono font-bold" />
             </div>
             <div class="sm:col-span-2 flex justify-end">
               <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#0066FF] text-white text-xs font-bold hover:bg-[#0055D4]">Salvar Dados</button>
@@ -1429,7 +1375,7 @@
             <h3 class="text-sm font-extrabold"><i class="fa-solid fa-users-gear text-[#0066FF] dark:text-[#00E5FF] mr-2"></i>Equipe / Logins de Lavadores</h3>
             <button onclick="app.openLavadorModal()" class="px-3.5 py-2 rounded-xl bg-[#0066FF] text-white text-xs font-bold">+ Novo Lavador</button>
           </div>
-          ${state.usuarios.length === 0 ? `<p class="text-xs text-slate-400">Nenhum lavador cadastrado. Clique em "+ Novo Lavador" para criar o acesso.</p>` : `
+          ${state.usuarios.length === 0 ? `<p class="text-xs text-slate-400">Nenhum lavador cadastrado nesta empresa.</p>` : `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               ${state.usuarios.map(u => `
                 <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -1476,11 +1422,10 @@
     }
 
     // -------------------------------------------------------------------------
-    // ÁREA DO CLIENTE (COM SALDO DE PLANO MENSAL E CARTÃO FIDELIDADE)
+    // ÁREA DO CLIENTE
     // -------------------------------------------------------------------------
     function renderClienteHome() {
       const cid = state.session.id;
-      const cli = state.clientes.find(c => c.id === cid);
       const meusVeiculos = state.veiculos.filter(v => v.clienteId === cid);
       const ordensAtivas = state.ordens.filter(o => o.clienteId === cid && o.status !== 'entregue');
       const labels = {
@@ -1489,45 +1434,7 @@
         pronto: { txt: 'Limpeza Finalizada — Pronto!', pct: '100%', cls: 'bg-emerald-500' }
       };
 
-      const metaFid = Number(state.config.fidelidadeMeta || 10);
-      const fidAtiva = state.config.fidelidadeAtiva !== false;
-      const selos = Number(cli?.fidelidadeSelos || 0);
-      const pctFid = Math.min(100, Math.round((selos / metaFid) * 100));
-      const plano = cli?.planoMensal;
-
       return `
-        <!-- Cartões de Benefícios do Cliente (Plano Mensal & Fidelidade) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          ${plano?.ativo ? `
-            <div class="p-4 rounded-2xl bg-gradient-to-br from-[#0066FF] to-[#0099CC] text-white shadow-lg">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-white/80">Meu Plano Mensal</span>
-                <i class="fa-solid fa-calendar-check text-white/80"></i>
-              </div>
-              <p class="text-base font-extrabold mt-1">${plano.nome}</p>
-              <p class="text-2xl font-extrabold mt-1">${plano.saldoRestante} <span class="text-xs font-normal text-white/85">de ${plano.qtdTotal} disponíveis</span></p>
-              ${plano.validade ? `<p class="text-[11px] text-white/80 mt-1">Válido até ${fmtDateOnlyBR(plano.validade)}</p>` : ''}
-            </div>
-          ` : ''}
-
-          ${fidAtiva ? `
-            <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/40 space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-500">Cartão Fidelidade</span>
-                <span class="text-xs font-extrabold">${selos} / ${metaFid}</span>
-              </div>
-              <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                <div class="h-full bg-amber-500 transition-all" style="width:${pctFid}%"></div>
-              </div>
-              <p class="text-xs text-slate-500 dark:text-slate-300">
-                ${selos >= metaFid
-                  ? '<strong class="text-emerald-500">Parabéns! Você tem 1 lavagem cortesia disponível!</strong>'
-                  : `Faltam <strong>${metaFid - selos}</strong> lavagem(ns) para ganhar 1 cortesia.`}
-              </p>
-            </div>
-          ` : ''}
-        </div>
-
         ${ordensAtivas.length > 0 ? `
           <div class="space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Acompanhamento ao Vivo</h3>
@@ -1681,7 +1588,135 @@
     }
 
     // =========================================================================
-    // MODAIS PRINCIPAIS
+    // PAINEL MASTER MAAF SISTEMAS (GESTÃO DE EMPRESAS / ATIVO & SUSPENSÃO)
+    // =========================================================================
+    function openMasterModal() {
+      if (!state.masterAuthenticated) {
+        openModal('Acesso Master — MAAF Sistemas', `
+          <form onsubmit="app.autenticarMaster(event)" class="space-y-4">
+            <div class="p-3.5 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30 text-xs text-slate-600 dark:text-slate-300">
+              <i class="fa-solid fa-crown text-[#0066FF] dark:text-[#00E5FF] mr-1.5"></i>
+              Área exclusiva do proprietário da plataforma para cadastrar empresas, ativar/suspender acessos e alternar unidades.
+            </div>
+            <div>
+              <label class="text-xs font-bold text-slate-500 uppercase">PIN Master (padrão: 9999)</label>
+              <input id="master-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="••••" required
+                class="w-full mt-1 px-4 py-3 text-center text-2xl tracking-[0.5em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white font-bold text-sm">
+              Desbloquear Painel Master
+            </button>
+          </form>
+        `);
+        return;
+      }
+
+      renderMasterPainelBody();
+      document.getElementById('modal-title').textContent = 'Painel Master SaaS — MAAF Sistemas';
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function renderMasterPainelBody() {
+      const body = document.getElementById('modal-body');
+      if (!body) return;
+
+      body.innerHTML = `
+        <div class="space-y-5">
+          <!-- Cadastrar Nova Empresa -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase text-[#0066FF] dark:text-[#00E5FF]">
+              <i class="fa-solid fa-plus-circle mr-1"></i>Cadastrar Nova Empresa
+            </h4>
+            <form onsubmit="app.criarNovaEmpresaSaas(event)" class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-500">Nome Fantasia *</label>
+                  <input id="saas-emp-nome" type="text" required placeholder="Ex.: Lava Jato Central"
+                    oninput="app.sugerirSlugEmpresa(this.value)"
+                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[11px] font-bold text-slate-500">Código / Slug (empresaId) *</label>
+                  <input id="saas-emp-slug" type="text" required placeholder="ex.: lava_jato_central"
+                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono lowercase" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="text-[11px] font-bold text-slate-500">WhatsApp</label>
+                  <input id="saas-emp-whats" type="tel" oninput="this.value=app.maskPhone(this.value)" placeholder="(22) 99999-9999"
+                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[11px] font-bold text-slate-500">Endereço</label>
+                  <input id="saas-emp-end" type="text" placeholder="Rua / Bairro"
+                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[11px] font-bold text-slate-500">Senha Admin (4 dígitos)</label>
+                  <input id="saas-emp-pin" type="tel" inputmode="numeric" maxlength="4" value="1533" required
+                    class="w-full mt-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
+                </div>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                Criar Empresa no Firestore
+              </button>
+            </form>
+          </div>
+
+          <!-- Lista de Empresas Cadastradas -->
+          <div class="space-y-2.5">
+            <h4 class="text-xs font-extrabold uppercase text-slate-400">Empresas Cadastradas (${state.empresas.length})</h4>
+            ${state.empresas.map(emp => {
+              const eid = emp.empresaId || emp.id;
+              const isAtiva = emp.ativo !== false;
+              const isAtual = eid === state.selectedEmpresaId;
+              return `
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-800/50 border ${isAtual ? 'border-[#0066FF]' : 'border-slate-200 dark:border-slate-800'} space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-extrabold text-sm">${emp.nomeEmpresa || eid}</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-900 text-slate-500">${eid}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isAtiva ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">
+                          ${isAtiva ? 'ATIVA' : 'SUSPENSA'}
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-slate-500 mt-0.5">PIN Admin: <strong class="font-mono">${emp.adminPin || '1533'}</strong> ${emp.whatsappEmpresa ? '• ' + emp.whatsappEmpresa : ''}</p>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onclick="app.selecionarEmpresaAtiva('${eid}')" class="px-3 py-1.5 rounded-xl bg-[#0066FF] text-white text-[11px] font-bold">
+                      <i class="fa-solid fa-right-to-bracket mr-1"></i>Selecionar Unidade
+                    </button>
+                    <button type="button" onclick="app.alternarStatusEmpresa('${eid}', ${!isAtiva})" class="px-3 py-1.5 rounded-xl ${isAtiva ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'} text-[11px] font-bold">
+                      <i class="fa-solid ${isAtiva ? 'fa-ban' : 'fa-check'} mr-1"></i>${isAtiva ? 'Suspender' : 'Ativar'}
+                    </button>
+                    ${eid !== DEFAULT_EMPRESA_ID ? `
+                      <button type="button" onclick="app.excluirEmpresaSaas('${eid}')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900 text-rose-500 text-[11px] font-bold" title="Excluir empresa">
+                        <i class="fa-solid fa-trash"></i>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Alterar PIN Master -->
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Alterar PIN Master local:</span>
+            <div class="flex gap-1.5">
+              <input id="novo-master-pin" type="tel" inputmode="numeric" maxlength="6" placeholder="Novo PIN" class="w-24 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono" />
+              <button type="button" onclick="app.salvarNovoMasterPin()" class="px-3 py-1.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold">Salvar PIN</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MODAIS OPERACIONAIS
     // =========================================================================
     function openModal(title, html) {
       document.getElementById('modal-title').textContent = title;
@@ -1696,123 +1731,12 @@
       state.tempFinishPhotos = [];
     }
 
-    function openMasterLoginModal() {
-      openModal('Acesso Master — MAAF Sistemas', `
-        <form onsubmit="app.loginMaster(event)" class="space-y-4">
-          <p class="text-xs text-slate-500">Área restrita para criação, ativação ou suspensão de unidades comerciais.</p>
-          <div>
-            <label class="text-xs font-bold text-slate-500">Senha Master (4 dígitos)</label>
-            <input id="master-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required
-              class="w-full mt-1 px-4 py-3 text-center text-2xl tracking-[0.6em] font-bold rounded-xl bg-slate-100 dark:bg-slate-800" />
-          </div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-[#0066FF] text-white font-bold text-sm">Acessar Painel Master</button>
-        </form>
-      `);
-    }
-
-    function openEmpresaSaasModal(id = null) {
-      const emp = id ? state.empresas.find(e => e.id === id) : null;
-      openModal(emp ? 'Editar Empresa Cliente' : 'Nova Empresa Cliente (SaaS)', `
-        <form onsubmit="app.saveEmpresaSaas(event, '${id || ''}')" class="space-y-3">
-          <div>
-            <label class="text-xs font-bold text-slate-500">Nome do Lava Jato / Estética *</label>
-            <input id="emp-nome" type="text" value="${emp?.nome || ''}" oninput="if(!'${id || ''}') document.getElementById('emp-slug').value = app.slugify(this.value)" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-          </div>
-          <div>
-            <label class="text-xs font-bold text-slate-500">Código Único da Unidade (slug) *</label>
-            <input id="emp-slug" type="text" value="${emp?.id || ''}" ${emp ? 'readonly' : 'required'} placeholder="ex: lava_jato_vip" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-mono lowercase" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="text-xs font-bold text-slate-500">Responsável</label>
-              <input id="emp-resp" type="text" value="${emp?.responsavel || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-500">WhatsApp</label>
-              <input id="emp-whats" type="tel" value="${emp?.whatsapp || ''}" oninput="this.value=app.maskPhone(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="text-xs font-bold text-slate-500">Cidade / UF</label>
-              <input id="emp-cidade" type="text" value="${emp?.cidade || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-500">Senha Inicial Admin</label>
-              <input id="emp-pin" type="tel" maxlength="4" value="${emp?.adminPin || '1533'}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-mono font-bold" />
-            </div>
-          </div>
-          <label class="flex items-center gap-2 text-xs font-bold pt-1">
-            <input id="emp-ativo" type="checkbox" ${emp?.ativo !== false ? 'checked' : ''} />
-            <span>Unidade Ativa (Liberada para uso)</span>
-          </label>
-          <button type="submit" class="w-full py-3 rounded-xl bg-[#0066FF] text-white font-bold text-sm">Salvar Empresa</button>
-        </form>
-      `);
-    }
-
-    // --- Modal Plano Mensal por Cliente ---
-    function openPlanoMensalModal(clienteId) {
-      const c = state.clientes.find(x => x.id === clienteId);
-      if (!c) return;
-      const p = c.planoMensal || {};
-      const defaultValidade = p.validade || getLocalDateISO(new Date(Date.now() + 30 * 86400000));
-
-      openModal(`Plano Mensal — ${c.nome}`, `
-        <form onsubmit="app.savePlanoMensal(event, '${clienteId}')" class="space-y-3">
-          <div class="p-3 rounded-xl bg-[#0066FF]/10 border border-[#0066FF]/30 text-xs">
-            Defina o pacote mensal do cliente. A cada OS aberta usando o plano, <strong>1 crédito</strong> será descontado automaticamente do saldo.
-          </div>
-          <div>
-            <label class="text-xs font-bold text-slate-500">Nome do Plano *</label>
-            <input id="pm-nome" type="text" value="${p.nome || 'Plano Mensal (4 Lavagens)'}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs font-bold text-slate-500">Total de Lavagens *</label>
-              <input id="pm-total" type="number" min="1" max="60" value="${p.qtdTotal || 4}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-500">Saldo Restante *</label>
-              <input id="pm-saldo" type="number" min="0" max="60" value="${p.ativo ? (p.saldoRestante ?? 4) : (p.qtdTotal || 4)}" required class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-emerald-500" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs font-bold text-slate-500">Valor do Plano (R$)</label>
-              <input id="pm-valor" type="number" step="0.01" value="${p.valor || 180}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-            </div>
-            <div>
-              <label class="text-xs font-bold text-slate-500">Validade</label>
-              <input id="pm-validade" type="date" value="${defaultValidade}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm" />
-            </div>
-          </div>
-          <label class="flex items-center gap-2 text-xs font-bold">
-            <input id="pm-ativo" type="checkbox" ${p.ativo !== false ? 'checked' : ''} />
-            <span>Plano Ativo</span>
-          </label>
-          <label class="flex items-center gap-2 text-xs font-semibold text-emerald-500">
-            <input id="pm-lancar-caixa" type="checkbox" ${!p.ativo ? 'checked' : ''} />
-            <span>Lançar valor recebido agora no Caixa</span>
-          </label>
-          <select id="pm-forma" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
-            <option value="PIX">PIX</option>
-            <option value="Cartão de Crédito">Cartão de Crédito</option>
-            <option value="Cartão de Débito">Cartão de Débito</option>
-            <option value="Dinheiro">Dinheiro</option>
-          </select>
-          <button type="submit" class="w-full py-3 rounded-xl bg-[#0066FF] text-white font-bold text-sm">Salvar Plano Mensal</button>
-        </form>
-      `);
-    }
-
-    // --- Modal Nova OS (com baixa automática de Plano Mensal ou Cortesia Fidelidade) ---
     function openNovaOsModal(preVeiculoId = '') {
       state.tempPhotos = [];
       const preV = preVeiculoId ? state.veiculos.find(v => v.id === preVeiculoId) : null;
       const lavadoresAtivos = state.usuarios.filter(u => u.ativo !== false);
 
-      openModal('Nova Entrada / Ordem de Serviço', `
+      openModal(`Nova Entrada / OS — ${state.empresaAtual.nomeEmpresa}`, `
         <form onsubmit="app.saveNovaOs(event)" class="space-y-4">
           <div class="p-4 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30 space-y-2.5">
             <label class="block text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] uppercase">1. Digite a Placa do Veículo *</label>
@@ -1823,7 +1747,7 @@
                 <i class="fa-solid fa-magnifying-glass mr-1"></i>Buscar
               </button>
             </div>
-            <p id="os-placa-hint" class="text-[11px] text-slate-500 dark:text-slate-400">Informe a placa para verificar se o veículo já pertence a um cliente cadastrado.</p>
+            <p id="os-placa-hint" class="text-[11px] text-slate-500 dark:text-slate-400">Busca na base da empresa <strong>${state.empresaAtual.empresaId}</strong>.</p>
           </div>
 
           <div id="os-confirm-box" class="hidden p-4 rounded-2xl bg-amber-500/15 border-2 border-amber-500/60 space-y-3">
@@ -1832,7 +1756,7 @@
                 <i class="fa-solid fa-user-check"></i>
               </div>
               <div class="text-xs space-y-0.5">
-                <p class="font-extrabold text-amber-600 dark:text-amber-400 uppercase">Placa já vinculada no cadastro!</p>
+                <p class="font-extrabold text-amber-600 dark:text-amber-400 uppercase">Placa já vinculada a cliente nesta empresa!</p>
                 <p class="text-sm font-extrabold" id="os-confirm-cliente"></p>
                 <p class="text-slate-600 dark:text-slate-300" id="os-confirm-veiculo"></p>
                 <p class="text-slate-500 pt-1">Deseja prosseguir com a entrada para este cliente?</p>
@@ -1869,14 +1793,11 @@
               <input type="hidden" id="os-veiculo-id" value="" />
             </div>
 
-            <!-- Benefícios Disponíveis (Plano Mensal / Cartão Fidelidade) -->
-            <div id="os-beneficios-box" class="hidden p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 space-y-2"></div>
-
             <div class="space-y-2">
               <label class="text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] uppercase">3. Serviços</label>
               <div id="os-servicos-list" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
               <div class="flex justify-between items-center p-3 rounded-xl bg-[#0066FF]/15 text-[#0066FF] dark:text-[#00E5FF] font-extrabold text-sm">
-                <span>Total a Cobrar na OS:</span>
+                <span>Total Estimado:</span>
                 <span id="os-total-display">R$ 0,00</span>
               </div>
             </div>
@@ -2034,7 +1955,7 @@
                 </div>
               `).join('')}
               <div class="flex justify-between text-sm font-extrabold pt-2">
-                <span>Total ${os.tipoBeneficio === 'plano' ? '(Plano Mensal)' : os.tipoBeneficio === 'fidelidade' ? '(Cortesia Fidelidade)' : ''}</span>
+                <span>Total</span>
                 <span class="text-[#0066FF] dark:text-[#00E5FF]">${fmtBRL(os.valorTotal)}</span>
               </div>
             </div>
@@ -2095,7 +2016,7 @@
             ` : ''}
             ${isAdmin && os.status === 'pronto' ? `
               <button onclick="app.openFinalizarOsModal('${os.id}')" class="col-span-2 py-3 rounded-xl bg-[#0066FF] text-white text-xs font-bold">
-                <i class="fa-solid fa-check-double mr-1"></i>${Number(os.valorTotal || 0) === 0 ? 'Confirmar Entrega' : 'Receber Pagamento & Entregar'}
+                <i class="fa-solid fa-check-double mr-1"></i>Receber Pagamento & Entregar
               </button>
             ` : ''}
             ${isAdmin ? `
@@ -2111,26 +2032,23 @@
     function openFinalizarOsModal(osId) {
       const os = state.ordens.find(o => o.id === osId);
       if (!os) return;
-      const isGratis = Number(os.valorTotal || 0) === 0;
-      openModal(isGratis ? `Entregar OS #${os.numeroOs}` : `Receber OS #${os.numeroOs}`, `
+      openModal(`Receber OS #${os.numeroOs}`, `
         <form onsubmit="app.finalizarOs(event, '${os.id}')" class="space-y-4">
           <div class="p-4 rounded-2xl bg-emerald-500/10 text-center">
-            <p class="text-xs text-slate-500">${isGratis ? 'Co cobertura via Plano Mensal / Cortesia' : `Valor a Receber (${os.placa})`}</p>
+            <p class="text-xs text-slate-500">Valor a Receber (${os.placa})</p>
             <p class="text-3xl font-extrabold text-emerald-500 mt-1">${fmtBRL(os.valorTotal)}</p>
           </div>
-          ${!isGratis ? `
-            <div>
-              <label class="text-xs font-bold text-slate-500">Forma de Pagamento</label>
-              <select id="fin-os-forma" class="w-full mt-1 px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">
-                <option value="PIX">PIX</option>
-                <option value="Cartão de Crédito">Cartão de Crédito</option>
-                <option value="Cartão de Débito">Cartão de Débito</option>
-                <option value="Dinheiro">Dinheiro</option>
-              </select>
-            </div>
-          ` : `<input type="hidden" id="fin-os-forma" value="${os.tipoBeneficio === 'plano' ? 'Plano Mensal' : 'Cortesia Fidelidade'}" />`}
+          <div>
+            <label class="text-xs font-bold text-slate-500">Forma de Pagamento</label>
+            <select id="fin-os-forma" class="w-full mt-1 px-3 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">
+              <option value="PIX">PIX</option>
+              <option value="Cartão de Crédito">Cartão de Crédito</option>
+              <option value="Cartão de Débito">Cartão de Débito</option>
+              <option value="Dinheiro">Dinheiro</option>
+            </select>
+          </div>
           <button type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">
-            ${isGratis ? 'Confirmar Entrega do Veículo' : 'Confirmar Pagamento e Entregar Veículo'}
+            Confirmar Pagamento e Entregar Veículo
           </button>
         </form>
       `);
@@ -2334,11 +2252,11 @@
       docPdf.setTextColor(255, 255, 255);
       docPdf.setFont('helvetica', 'bold');
       docPdf.setFontSize(16);
-      docPdf.text(state.config.nomeEmpresa || 'MAAF Lava Jato', logoObj ? 40 : 14, 15);
+      docPdf.text(state.empresaAtual.nomeEmpresa || 'MAAF Lava Jato', logoObj ? 40 : 14, 15);
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(9);
       docPdf.setTextColor(0, 229, 255);
-      docPdf.text(`${state.config.endereco || 'Estética Automotiva & Lava Jato'} ${state.config.whatsappEmpresa ? '• ' + state.config.whatsappEmpresa : ''}`, logoObj ? 40 : 14, 22);
+      docPdf.text(`${state.empresaAtual.endereco || 'Estética Automotiva & Lava Jato'} ${state.empresaAtual.whatsappEmpresa ? '• ' + state.empresaAtual.whatsappEmpresa : ''}`, logoObj ? 40 : 14, 22);
 
       docPdf.setTextColor(255, 255, 255);
       docPdf.setFont('helvetica', 'bold');
@@ -2404,12 +2322,7 @@
       docPdf.setTextColor(20, 20, 20);
       docPdf.setFontSize(9.5);
       docPdf.setFont('helvetica', 'normal');
-      const cobrancaTxt = os.tipoBeneficio === 'plano'
-        ? 'Cobertura: Plano Mensal (1 crédito utilizado)'
-        : os.tipoBeneficio === 'fidelidade'
-          ? 'Cobertura: Cortesia Cartão Fidelidade'
-          : (os.pago ? `Pagamento: Pago (${os.formaPagamento})` : 'Pagamento: Pendente na retirada');
-      docPdf.text(cobrancaTxt, 14, y);
+      docPdf.text(`Pagamento: ${os.pago ? `Pago (${os.formaPagamento})` : 'Pendente na retirada'}`, 14, y);
       y += 8;
 
       if (os.checklist?.length || os.obsVistoria) {
@@ -2432,7 +2345,10 @@
         const gapX = 6;
         const gapY = 12;
 
-        if (y + cardH + 18 > 282) { docPdf.addPage(); y = 18; }
+        if (y + cardH + 18 > 282) {
+          docPdf.addPage();
+          y = 18;
+        }
 
         docPdf.setFont('helvetica', 'bold');
         docPdf.setFontSize(11);
@@ -2449,9 +2365,12 @@
           const imgObj = await loadImageData(url, 1400);
           if (!imgObj) continue;
 
-          if (col === 0 && y + cardH + 8 > 282) { docPdf.addPage(); y = 18; }
-          const x = 14 + col * (cardW + gapX);
+          if (col === 0 && y + cardH + 8 > 282) {
+            docPdf.addPage();
+            y = 18;
+          }
 
+          const x = 14 + col * (cardW + gapX);
           docPdf.setFillColor(248, 250, 252);
           docPdf.setDrawColor(203, 213, 225);
           docPdf.roundedRect(x, y, cardW, cardH, 2, 2, 'FD');
@@ -2465,7 +2384,10 @@
 
           idx++;
           col++;
-          if (col === 2) { col = 0; y += cardH + gapY; }
+          if (col === 2) {
+            col = 0;
+            y += cardH + gapY;
+          }
         }
         if (col === 1) y += cardH + gapY;
       }
@@ -2479,7 +2401,7 @@
         docPdf.setFont('helvetica', 'normal');
         docPdf.setFontSize(8);
         docPdf.setTextColor(120, 120, 120);
-        docPdf.text(`${state.config.nomeEmpresa || 'MAAF Lava Jato'} • MAAF Sistemas • Página ${p} de ${totalPages}`, pageW / 2, 291, { align: 'center' });
+        docPdf.text(`${state.empresaAtual.nomeEmpresa} • MAAF Lava Jato SaaS • Página ${p} de ${totalPages}`, pageW / 2, 291, { align: 'center' });
       }
 
       return docPdf.output('blob');
@@ -2520,11 +2442,11 @@
       docPdf.setTextColor(255, 255, 255);
       docPdf.setFont('helvetica', 'bold');
       docPdf.setFontSize(15);
-      docPdf.text(state.config.nomeEmpresa || 'MAAF Lava Jato', logoObj ? 40 : 14, 15);
+      docPdf.text(state.empresaAtual.nomeEmpresa || 'MAAF Lava Jato', logoObj ? 40 : 14, 15);
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(9);
       docPdf.setTextColor(0, 229, 255);
-      docPdf.text('Relatório de Fechamento de Caixa Diário', logoObj ? 40 : 14, 22);
+      docPdf.text(`Fechamento de Caixa Diário • Unidade: ${state.empresaAtual.empresaId}`, logoObj ? 40 : 14, 22);
 
       docPdf.setTextColor(255, 255, 255);
       docPdf.setFont('helvetica', 'bold');
@@ -2588,7 +2510,7 @@
       docPdf.setTextColor(2, 16, 46);
       docPdf.setFont('helvetica', 'bold');
       docPdf.setFontSize(11);
-      docPdf.text(`Comissões da Equipe (${osPagasDia.length} OS concluídas no dia)`, 14, y);
+      docPdf.text(`Comissões da Equipe (${osPagasDia.length} OS pagas no dia)`, 14, y);
       y += 3;
       docPdf.setDrawColor(0, 102, 255);
       docPdf.line(14, y, pageW - 14, y);
@@ -2646,7 +2568,7 @@
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(8);
       docPdf.setTextColor(120, 120, 120);
-      docPdf.text(`${state.config.nomeEmpresa || 'MAAF Lava Jato'} • MAAF Sistemas`, pageW / 2, 290, { align: 'center' });
+      docPdf.text('Fechamento de Caixa gerado por MAAF Lava Jato SaaS (MAAF Sistemas)', pageW / 2, 290, { align: 'center' });
 
       return docPdf;
     }
@@ -2656,11 +2578,7 @@
     // =========================================================================
     window.app = {
       maskPhone,
-      slugify,
       closeModal,
-      openMasterLoginModal,
-      openEmpresaSaasModal,
-      openPlanoMensalModal,
       openClienteModal,
       openVeiculoModal,
       openNovaOsModal,
@@ -2672,47 +2590,152 @@
       openServicoModal,
       openNovoAgendamentoModal,
       openDespesaModal,
-
-      copyText(txt) {
-        navigator.clipboard?.writeText(txt);
-        toast('Link copiado!', 'success');
-      },
+      openMasterModal,
 
       toggleTheme() {
         const isDark = document.documentElement.classList.toggle('dark');
         localStorage.setItem('maaf_auto_theme', isDark ? 'dark' : 'light');
       },
 
-      toggleEmpresaInputMode() {
-        const box = document.getElementById('login-empresa-code-box');
-        const sel = document.getElementById('login-empresa-select');
-        const btn = document.getElementById('btn-toggle-emp-mode');
-        const hidden = box.classList.toggle('hidden');
-        if (!hidden) {
-          sel.classList.add('hidden');
-          btn.textContent = 'Selecionar da lista';
-          document.getElementById('login-empresa-code-input').focus();
-        } else {
-          sel.classList.remove('hidden');
-          btn.textContent = 'Digitar código';
+      // --- Seleção de Empresa na Tela de Login ---
+      onEmpresaSelectChange(eid) {
+        state.selectedEmpresaId = eid || DEFAULT_EMPRESA_ID;
+        localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
+        applyEmpresaFilterToState();
+      },
+
+      onEmpresaSlugInput(val) {
+        const clean = slugifyEmpresa(val);
+        if (clean) {
+          const matched = state.empresas.find(e => (e.empresaId || e.id) === clean);
+          if (matched) {
+            state.selectedEmpresaId = matched.empresaId || matched.id;
+            localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
+            applyEmpresaFilterToState();
+          }
         }
       },
 
-      selectEmpresa(empId) {
-        if (!empId) return;
-        bindEmpresaData(empId);
+      aplicarSlugEmpresa() {
+        const raw = document.getElementById('login-empresa-slug')?.value || '';
+        const clean = slugifyEmpresa(raw);
+        if (!clean) return toast('Digite um código de empresa válido.', 'error');
+        const found = state.empresas.find(e => (e.empresaId || e.id) === clean);
+        if (!found) {
+          return toast(`Empresa "${clean}" não encontrada na base.`, 'error');
+        }
+        state.selectedEmpresaId = found.empresaId || found.id;
+        localStorage.setItem('maaf_auto_last_empresa', state.selectedEmpresaId);
+        applyEmpresaFilterToState();
+        toast(`Empresa "${found.nomeEmpresa}" carregada!`, 'success');
       },
 
-      applyEmpresaCode() {
-        const code = slugify(document.getElementById('login-empresa-code-input').value);
-        if (!code) return toast('Informe o código da empresa.', 'error');
-        const emp = state.empresas.find(e => e.id === code);
-        if (!emp) return toast('Código de empresa não encontrado.', 'error');
-        bindEmpresaData(emp.id);
-        this.toggleEmpresaInputMode();
-        toast(`Unidade selecionada: ${emp.nome}`, 'success');
+      // --- Painel Master SaaS ---
+      autenticarMaster(e) {
+        e.preventDefault();
+        const pin = onlyDigits(document.getElementById('master-pin-input').value);
+        if (pin !== getMasterPin()) {
+          return toast('PIN Master incorreto.', 'error');
+        }
+        state.masterAuthenticated = true;
+        renderMasterPainelBody();
+        document.getElementById('modal-title').textContent = 'Painel Master SaaS — MAAF Sistemas';
+        toast('Painel Master desbloqueado!', 'success');
       },
 
+      sugerirSlugEmpresa(nome) {
+        const slugEl = document.getElementById('saas-emp-slug');
+        if (slugEl && !slugEl.dataset.manual) {
+          slugEl.value = slugifyEmpresa(nome);
+        }
+      },
+
+      async criarNovaEmpresaSaas(e) {
+        e.preventDefault();
+        const nomeEmpresa = document.getElementById('saas-emp-nome').value.trim();
+        const empresaId = slugifyEmpresa(document.getElementById('saas-emp-slug').value);
+        const whatsappEmpresa = document.getElementById('saas-emp-whats').value.trim();
+        const endereco = document.getElementById('saas-emp-end').value.trim();
+        const adminPin = onlyDigits(document.getElementById('saas-emp-pin').value) || '1533';
+
+        if (!empresaId) return toast('Informe um código/slug válido (ex.: lava_jato_sul).', 'error');
+        if (adminPin.length !== 4) return toast('A senha Admin deve ter 4 dígitos.', 'error');
+
+        try {
+          await setDoc(doc(db, 'empresas', empresaId), {
+            empresaId,
+            nomeEmpresa,
+            whatsappEmpresa,
+            endereco,
+            adminPin,
+            proximoNumeroOs: 1001,
+            ativo: true,
+            motivoSuspensao: '',
+            criadoEm: new Date().toISOString()
+          });
+          await seedServicosPadraoEmpresa(empresaId);
+          toast(`Empresa "${nomeEmpresa}" criada com sucesso!`, 'success');
+          e.target.reset();
+          document.getElementById('saas-emp-pin').value = '1533';
+          renderMasterPainelBody();
+        } catch (err) {
+          console.error(err);
+          toast('Erro ao criar empresa.', 'error');
+        }
+      },
+
+      async alternarStatusEmpresa(empresaId, novoAtivo) {
+        try {
+          let motivoSuspensao = '';
+          if (!novoAtivo) {
+            motivoSuspensao = 'Acesso suspenso pela administração da MAAF Sistemas. Entre em contato com o suporte.';
+          }
+          await updateDoc(doc(db, 'empresas', empresaId), {
+            ativo: novoAtivo,
+            motivoSuspensao
+          });
+          toast(novoAtivo ? `Empresa ${empresaId} ATIVADA!` : `Empresa ${empresaId} SUSPENSA!`, novoAtivo ? 'success' : 'error');
+          renderMasterPainelBody();
+        } catch (err) {
+          toast('Erro ao atualizar status da empresa.', 'error');
+        }
+      },
+
+      async excluirEmpresaSaas(empresaId) {
+        if (empresaId === DEFAULT_EMPRESA_ID) return toast('A empresa padrão não pode ser excluída.', 'error');
+        if (!confirm(`Excluir a empresa "${empresaId}"? Os registros vinculados ficarão isolados.`)) return;
+        await deleteDoc(doc(db, 'empresas', empresaId));
+        if (state.selectedEmpresaId === empresaId) {
+          state.selectedEmpresaId = DEFAULT_EMPRESA_ID;
+          localStorage.setItem('maaf_auto_last_empresa', DEFAULT_EMPRESA_ID);
+          applyEmpresaFilterToState();
+        }
+        toast('Empresa removida.', 'info');
+        renderMasterPainelBody();
+      },
+
+      selecionarEmpresaAtiva(empresaId) {
+        state.selectedEmpresaId = empresaId;
+        localStorage.setItem('maaf_auto_last_empresa', empresaId);
+        if (state.session && state.session.empresaId !== empresaId) {
+          localStorage.removeItem('maaf_auto_session');
+          state.session = null;
+          showLogin();
+        } else {
+          applyEmpresaFilterToState();
+        }
+        closeModal();
+        toast(`Unidade ativa: ${empresaId}`, 'info');
+      },
+
+      salvarNovoMasterPin() {
+        const novo = onlyDigits(document.getElementById('novo-master-pin')?.value);
+        if (novo.length < 4) return toast('Digite um PIN Master com pelo menos 4 dígitos.', 'error');
+        localStorage.setItem(MASTER_PIN_KEY, novo);
+        toast('PIN Master atualizado neste navegador!', 'success');
+      },
+
+      // --- Login por Perfil dentro da Empresa Ativa ---
       setLoginMode(mode) {
         const eqTab = document.getElementById('tab-login-equipe');
         const clTab = document.getElementById('tab-login-cliente');
@@ -2731,84 +2754,29 @@
         }
       },
 
-      loginMaster(e) {
-        e.preventDefault();
-        const pin = onlyDigits(document.getElementById('master-pin-input').value);
-        if (pin !== MASTER_SAAS_PIN) return toast('Senha Master incorreta.', 'error');
-        closeModal();
-        state.session = { role: 'master', empresaId: 'MASTER', id: 'MASTER', nome: 'MAAF Master' };
-        localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
-        enterApp();
-        toast('Painel Master SaaS liberado!', 'success');
-      },
-
-      async saveEmpresaSaas(e, id) {
-        e.preventDefault();
-        const nome = document.getElementById('emp-nome').value.trim();
-        const slug = slugify(document.getElementById('emp-slug').value);
-        if (!slug) return toast('Código da unidade inválido.', 'error');
-        const payload = {
-          nome,
-          slug,
-          responsavel: document.getElementById('emp-resp').value.trim(),
-          whatsapp: document.getElementById('emp-whats').value.trim(),
-          cidade: document.getElementById('emp-cidade').value.trim(),
-          adminPin: onlyDigits(document.getElementById('emp-pin').value) || '1533',
-          ativo: document.getElementById('emp-ativo').checked
-        };
-        if (!id) payload.criadoEm = new Date().toISOString();
-        await setDoc(doc(db, 'empresas', slug), payload, { merge: true });
-        if (!id) {
-          await setDoc(doc(db, 'config', `empresa_${slug}`), {
-            empresaId: slug,
-            nomeEmpresa: nome,
-            whatsappEmpresa: payload.whatsapp,
-            endereco: payload.cidade,
-            adminPin: payload.adminPin,
-            proximoNumeroOs: 1001,
-            fidelidadeAtiva: true,
-            fidelidadeMeta: 10
-          }, { merge: true });
-          await seedServicosEmpresa(slug);
-        }
-        closeModal();
-        toast('Empresa salva com sucesso!', 'success');
-      },
-
-      async toggleEmpresaStatus(empId, novoStatus) {
-        await updateDoc(doc(db, 'empresas', empId), { ativo: novoStatus });
-        toast(novoStatus ? 'Empresa reativada!' : 'Empresa suspensa!', 'info');
-      },
-
-      acessarComoAdminEmpresa(empId) {
-        bindEmpresaData(empId);
-        state.session = { role: 'admin', empresaId: empId, id: 'ADMIN', nome: 'Administrador (Master)' };
-        localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
-        enterApp();
-      },
-
       loginEquipe(e) {
         e.preventDefault();
-        const emp = state.empresas.find(x => x.id === state.empresaId);
-        if (emp && emp.ativo === false) {
-          return toast('Unidade suspensa. Contate o suporte MAAF Sistemas.', 'error');
+        if (state.empresaAtual.ativo === false) {
+          return toast('Empresa suspensa/inativa. Login bloqueado.', 'error');
         }
         const uid = document.getElementById('login-usuario-select').value;
         const pin = onlyDigits(document.getElementById('login-equipe-pin').value);
+        const eid = state.empresaAtual.empresaId;
+
         if (uid === 'ADMIN') {
-          if (pin === String(state.config.adminPin || '1533')) {
-            state.session = { role: 'admin', empresaId: state.empresaId, id: 'ADMIN', nome: 'Administrador' };
+          if (pin === String(state.empresaAtual.adminPin || '1533')) {
+            state.session = { role: 'admin', empresaId: eid, id: 'ADMIN', nome: 'Administrador' };
             localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
             enterApp();
-            toast('Bem-vindo, Administrador!', 'success');
+            toast(`Bem-vindo a ${state.empresaAtual.nomeEmpresa}!`, 'success');
           } else {
             toast('Senha do Administrador incorreta.', 'error');
           }
           return;
         }
-        const lav = state.usuarios.find(u => u.id === uid && u.ativo !== false);
+        const lav = state.usuarios.find(u => u.id === uid && u.empresaId === eid && u.ativo !== false);
         if (lav && String(lav.pin) === pin) {
-          state.session = { role: 'lavador', empresaId: state.empresaId, id: lav.id, nome: lav.nome, comissao: Number(lav.comissao || 0) };
+          state.session = { role: 'lavador', empresaId: eid, id: lav.id, nome: lav.nome, comissao: Number(lav.comissao || 0) };
           localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
           enterApp();
           toast(`Bem-vindo, ${lav.nome}!`, 'success');
@@ -2819,20 +2787,20 @@
 
       loginCliente(e) {
         e.preventDefault();
-        const emp = state.empresas.find(x => x.id === state.empresaId);
-        if (emp && emp.ativo === false) {
-          return toast('Unidade temporariamente indisponível.', 'error');
+        if (state.empresaAtual.ativo === false) {
+          return toast('Empresa suspensa/inativa. Login bloqueado.', 'error');
         }
         const pin = onlyDigits(document.getElementById('login-cliente-pin').value);
         if (pin.length !== 4) return toast('Digite exatamente os 4 últimos dígitos.', 'error');
 
         const matches = state.clientes.filter(c => {
+          if (c.empresaId !== state.empresaAtual.empresaId) return false;
           const p = c.pinCliente || onlyDigits(c.whatsapp).slice(-4);
           return p === pin;
         });
 
         if (matches.length === 0) {
-          toast('Nenhum cliente encontrado com esses 4 dígitos nesta unidade.', 'error');
+          toast('Nenhum cliente encontrado com esses 4 dígitos nesta empresa.', 'error');
           return;
         }
         if (matches.length === 1) {
@@ -2841,7 +2809,7 @@
           const box = document.getElementById('cliente-multi-match');
           const list = document.getElementById('cliente-multi-list');
           list.innerHTML = matches.map(c => {
-            const v = state.veiculos.find(x => x.clienteId === c.id);
+            const v = state.veiculos.find(x => x.clienteId === c.id && x.empresaId === state.empresaAtual.empresaId);
             return `<button type="button" onclick="app.selectClienteLogin('${c.id}')" class="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-left text-xs font-bold hover:bg-[#0066FF]/20 flex justify-between">
               <span>${c.nome}</span>
               <span class="font-mono text-slate-500">${v ? v.placa : 'Sem placa'}</span>
@@ -2854,7 +2822,7 @@
       selectClienteLogin(clienteId) {
         const c = state.clientes.find(x => x.id === clienteId);
         if (!c) return;
-        state.session = { role: 'cliente', empresaId: state.empresaId, id: c.id, nome: c.nome };
+        state.session = { role: 'cliente', empresaId: state.empresaAtual.empresaId, id: c.id, nome: c.nome };
         localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
         enterApp();
         toast(`Olá, ${c.nome}!`, 'success');
@@ -2891,112 +2859,6 @@
         document.getElementById('lightbox').classList.remove('hidden');
       },
 
-      // --- Plano Mensal & Fidelidade ---
-      async savePlanoMensal(e, clienteId) {
-        e.preventDefault();
-        const c = state.clientes.find(x => x.id === clienteId);
-        if (!c) return;
-        const nome = document.getElementById('pm-nome').value.trim();
-        const qtdTotal = Number(document.getElementById('pm-total').value || 4);
-        const saldoRestante = Number(document.getElementById('pm-saldo').value || 0);
-        const valor = Number(document.getElementById('pm-valor').value || 0);
-        const validade = document.getElementById('pm-validade').value;
-        const ativo = document.getElementById('pm-ativo').checked;
-        const lancarCaixa = document.getElementById('pm-lancar-caixa').checked;
-        const forma = document.getElementById('pm-forma').value;
-
-        await updateDoc(doc(db, 'clientes', clienteId), {
-          planoMensal: {
-            nome,
-            qtdTotal,
-            saldoRestante,
-            valor,
-            validade,
-            ativo,
-            atualizadoEm: new Date().toISOString()
-          }
-        });
-
-        if (lancarCaixa && valor > 0) {
-          await addDoc(collection(db, 'financeiro'), {
-            empresaId: state.empresaId,
-            tipo: 'entrada',
-            categoria: 'Plano Mensal',
-            descricao: `${nome} - ${c.nome}`,
-            valor,
-            formaPagamento: forma,
-            data: new Date().toISOString()
-          });
-        }
-
-        closeModal();
-        toast('Plano mensal atualizado!', 'success');
-      },
-
-      async ajustarSelosFidelidade(clienteId) {
-        const c = state.clientes.find(x => x.id === clienteId);
-        if (!c) return;
-        const atual = Number(c.fidelidadeSelos || 0);
-        const novo = prompt(`Selos atuais de ${c.nome}: ${atual}\nDigite a nova quantidade de selos:`, String(atual));
-        if (novo === null) return;
-        const num = Math.max(0, parseInt(novo, 10) || 0);
-        await updateDoc(doc(db, 'clientes', clienteId), { fidelidadeSelos: num });
-        toast('Selos de fidelidade atualizados!', 'success');
-      },
-
-      renderBeneficiosClienteNaOs(clienteId) {
-        const box = document.getElementById('os-beneficios-box');
-        if (!box) return;
-        const c = clienteId ? state.clientes.find(x => x.id === clienteId) : null;
-        if (!c) {
-          box.classList.add('hidden');
-          box.innerHTML = '';
-          this.recalcTotalOs();
-          return;
-        }
-
-        const plano = c.planoMensal;
-        const hoje = getLocalDateISO();
-        const planoValido = plano?.ativo && Number(plano.saldoRestante || 0) > 0 && (!plano.validade || plano.validade >= hoje);
-
-        const metaFid = Number(state.config.fidelidadeMeta || 10);
-        const fidAtiva = state.config.fidelidadeAtiva !== false;
-        const selos = Number(c.fidelidadeSelos || 0);
-        const temCortesia = fidAtiva && selos >= metaFid;
-
-        if (!planoValido && !temCortesia) {
-          box.classList.add('hidden');
-          box.innerHTML = '';
-          this.recalcTotalOs();
-          return;
-        }
-
-        box.classList.remove('hidden');
-        box.innerHTML = `
-          <p class="text-[11px] font-extrabold uppercase text-[#0066FF] dark:text-[#00E5FF]">Benefícios Disponíveis para ${c.nome}</p>
-          <div class="space-y-1.5">
-            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
-              <input type="radio" name="os-beneficio" value="nenhum" checked onchange="app.recalcTotalOs()" />
-              <span>Cobrança normal (avulsa)</span>
-            </label>
-            ${planoValido ? `
-              <label class="flex items-center gap-2 text-xs font-bold text-emerald-500 cursor-pointer">
-                <input type="radio" name="os-beneficio" value="plano" onchange="app.recalcTotalOs()" />
-                <span>Usar Plano Mensal (${plano.nome} — restam ${plano.saldoRestante} lavagens)</span>
-              </label>
-            ` : ''}
-            ${temCortesia ? `
-              <label class="flex items-center gap-2 text-xs font-bold text-amber-500 cursor-pointer">
-                <input type="radio" name="os-beneficio" value="fidelidade" onchange="app.recalcTotalOs()" />
-                <span>Resgatar Cortesia Cartão Fidelidade (${selos}/${metaFid} selos)</span>
-              </label>
-            ` : ''}
-          </div>
-        `;
-        this.recalcTotalOs();
-      },
-
-      // --- Verificação de Placa na Nova OS ---
       verificarPlacaAoDigitar(val) {
         const placa = normPlaca(val);
         if (placa.length === 7) this.verificarPlacaBtn();
@@ -3005,13 +2867,13 @@
       verificarPlacaBtn() {
         const placa = normPlaca(document.getElementById('os-placa')?.value);
         if (placa.length < 6) return toast('Digite uma placa válida para buscar.', 'error');
-        const v = state.veiculos.find(x => normPlaca(x.placa) === placa);
+        const v = state.veiculos.find(x => x.empresaId === state.empresaAtual.empresaId && normPlaca(x.placa) === placa);
         const confirmBox = document.getElementById('os-confirm-box');
         const restForm = document.getElementById('os-rest-form');
         const hint = document.getElementById('os-placa-hint');
 
         if (v) {
-          const c = state.clientes.find(x => x.id === v.clienteId);
+          const c = state.clientes.find(x => x.id === v.clienteId && x.empresaId === state.empresaAtual.empresaId);
           pendingPlacaMatch = { veiculo: v, cliente: c };
           document.getElementById('os-confirm-cliente').textContent = c ? `${c.nome} (${c.whatsapp || 'Sem WhatsApp'})` : 'Cliente não encontrado';
           document.getElementById('os-confirm-veiculo').textContent = `Veículo: ${v.modelo} • Cor: ${v.cor || 'N/I'} • Porte ${v.porte}`;
@@ -3028,8 +2890,7 @@
           document.getElementById('os-cor').value = '';
           document.getElementById('os-cliente-nome').value = '';
           document.getElementById('os-cliente-whats').value = '';
-          hint.innerHTML = `<span class="text-emerald-500 font-bold">Placa nova! Preencha os dados abaixo para cadastrar automaticamente.</span>`;
-          this.renderBeneficiosClienteNaOs('');
+          hint.innerHTML = `<span class="text-emerald-500 font-bold">Placa nova nesta empresa! Preencha os dados para cadastrar.</span>`;
           this.atualizarPrecosOs();
         }
       },
@@ -3050,7 +2911,6 @@
           document.getElementById('os-cliente-whats').value = c.whatsapp || '';
         }
         document.getElementById('os-placa-hint').innerHTML = `<span class="text-emerald-500 font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Cliente confirmado: ${c?.nome || ''}</span>`;
-        this.renderBeneficiosClienteNaOs(c?.id || '');
         this.atualizarPrecosOs();
       },
 
@@ -3089,8 +2949,6 @@
         const checks = document.querySelectorAll('#os-servicos-list input:checked');
         let total = 0;
         checks.forEach(c => total += Number(c.dataset.preco || 0));
-        const beneficio = document.querySelector('input[name="os-beneficio"]:checked')?.value || 'nenhum';
-        if (beneficio === 'plano' || beneficio === 'fidelidade') total = 0;
         const el = document.getElementById('os-total-display');
         if (el) el.textContent = fmtBRL(total);
       },
@@ -3126,6 +2984,7 @@
 
       async saveNovaOs(e) {
         e.preventDefault();
+        const eid = state.empresaAtual.empresaId;
         const checks = Array.from(document.querySelectorAll('#os-servicos-list input:checked'));
         if (checks.length === 0) return toast('Selecione pelo menos 1 serviço.', 'error');
 
@@ -3137,20 +2996,18 @@
         const clienteWhatsapp = document.getElementById('os-cliente-whats').value.trim();
         let clienteId = document.getElementById('os-cliente-id').value;
         let veiculoId = document.getElementById('os-veiculo-id').value;
-        const beneficio = document.querySelector('input[name="os-beneficio"]:checked')?.value || 'nenhum';
 
         try {
           if (!clienteId) {
-            const existingCli = state.clientes.find(c => onlyDigits(c.whatsapp) === onlyDigits(clienteWhatsapp));
+            const existingCli = state.clientes.find(c => c.empresaId === eid && onlyDigits(c.whatsapp) === onlyDigits(clienteWhatsapp));
             if (existingCli) {
               clienteId = existingCli.id;
             } else {
               const refC = await addDoc(collection(db, 'clientes'), {
-                empresaId: state.empresaId,
+                empresaId: eid,
                 nome: clienteNome,
                 whatsapp: clienteWhatsapp,
                 pinCliente: onlyDigits(clienteWhatsapp).slice(-4),
-                fidelidadeSelos: 0,
                 criadoEm: new Date().toISOString()
               });
               clienteId = refC.id;
@@ -3159,7 +3016,7 @@
 
           if (!veiculoId) {
             const refV = await addDoc(collection(db, 'veiculos'), {
-              empresaId: state.empresaId,
+              empresaId: eid,
               clienteId,
               placa,
               modelo,
@@ -3171,35 +3028,18 @@
           }
 
           const itens = checks.map(c => ({ id: c.value, nome: c.dataset.nome, preco: Number(c.dataset.preco) }));
-          const valorBruto = itens.reduce((s, i) => s + i.preco, 0);
-          const valorTotal = (beneficio === 'plano' || beneficio === 'fidelidade') ? 0 : valorBruto;
-
-          // Baixa automática de saldo do Plano Mensal ou Resgate de Cortesia Fidelidade
-          const cliObj = state.clientes.find(c => c.id === clienteId);
-          if (beneficio === 'plano' && cliObj?.planoMensal?.ativo) {
-            const novoSaldo = Math.max(0, Number(cliObj.planoMensal.saldoRestante || 0) - 1);
-            await updateDoc(doc(db, 'clientes', clienteId), {
-              'planoMensal.saldoRestante': novoSaldo
-            });
-          } else if (beneficio === 'fidelidade' && cliObj) {
-            const metaFid = Number(state.config.fidelidadeMeta || 10);
-            const novoSelos = Math.max(0, Number(cliObj.fidelidadeSelos || 0) - metaFid);
-            await updateDoc(doc(db, 'clientes', clienteId), {
-              fidelidadeSelos: novoSelos
-            });
-          }
+          const valorTotal = itens.reduce((s, i) => s + i.preco, 0);
 
           const lavId = document.getElementById('os-lavador').value;
           const lav = state.usuarios.find(u => u.id === lavId);
           const comissaoPercent = lav ? Number(lav.comissao || 0) : 0;
-          const baseComissao = beneficio === 'plano' ? valorBruto : valorTotal;
-          const valorComissao = (baseComissao * comissaoPercent) / 100;
+          const valorComissao = (valorTotal * comissaoPercent) / 100;
 
           const checklist = Array.from(document.querySelectorAll('.os-chk:checked')).map(c => c.value);
-          const numeroOs = Number(state.config.proximoNumeroOs || 1001);
+          const numeroOs = Number(state.empresaAtual.proximoNumeroOs || 1001);
 
           await addDoc(collection(db, 'ordens_servico'), {
-            empresaId: state.empresaId,
+            empresaId: eid,
             numeroOs,
             clienteId,
             clienteNome,
@@ -3211,8 +3051,6 @@
             porte,
             itens,
             valorTotal,
-            valorBruto,
-            tipoBeneficio: beneficio,
             status: 'aguardando',
             lavadorId: lav?.id || '',
             lavadorNome: lav?.nome || '',
@@ -3229,9 +3067,9 @@
             duracaoLimpeza: ''
           });
 
-          await setDoc(doc(db, 'config', `empresa_${state.empresaId}`), { proximoNumeroOs: numeroOs + 1 }, { merge: true });
+          await updateDoc(doc(db, 'empresas', eid), { proximoNumeroOs: numeroOs + 1 });
           closeModal();
-          toast(`OS #${numeroOs} aberta${beneficio === 'plano' ? ' (1 crédito baixado do Plano Mensal)' : beneficio === 'fidelidade' ? ' (Cortesia Fidelidade aplicada)' : ''}!`, 'success');
+          toast(`OS #${numeroOs} aberta em ${state.empresaAtual.nomeEmpresa}!`, 'success');
         } catch (err) {
           console.error(err);
           toast('Erro ao abrir OS.', 'error');
@@ -3245,8 +3083,7 @@
         const lavId = document.getElementById('start-lavador').value;
         const lav = state.usuarios.find(u => u.id === lavId);
         const comissaoPercent = lav ? Number(lav.comissao || 0) : Number(os.comissaoPercent || 0);
-        const baseComissao = os.tipoBeneficio === 'plano' ? Number(os.valorBruto || 0) : Number(os.valorTotal || 0);
-        const valorComissao = (baseComissao * comissaoPercent) / 100;
+        const valorComissao = (Number(os.valorTotal || 0) * comissaoPercent) / 100;
 
         await updateDoc(doc(db, 'ordens_servico', osId), {
           status: 'em_servico',
@@ -3275,11 +3112,19 @@
           fotosFinal: [...state.tempFinishPhotos]
         });
 
-        const osAtualizada = { ...os, status: 'pronto', dataFimLimpeza: fimIso, duracaoLimpeza, fotosFinal: [...state.tempFinishPhotos] };
+        const osAtualizada = {
+          ...os,
+          status: 'pronto',
+          dataFimLimpeza: fimIso,
+          duracaoLimpeza,
+          fotosFinal: [...state.tempFinishPhotos]
+        };
         closeModal();
         toast(`Limpeza finalizada${duracaoLimpeza ? ` (${duracaoLimpeza})` : ''}!`, 'success');
 
-        if (enviarPdfAgora) await this.gerarEEnviarPdfWhatsapp(osId, osAtualizada);
+        if (enviarPdfAgora) {
+          await this.gerarEEnviarPdfWhatsapp(osId, osAtualizada);
+        }
       },
 
       async addFotoOsDireto(e, osId, campo) {
@@ -3302,10 +3147,10 @@
       async gerarPdfOs(osId, baixar = true, osOverride = null) {
         const os = osOverride || state.ordens.find(o => o.id === osId);
         if (!os) return null;
-        toast('Gerando PDF com fotos em alta qualidade...', 'info');
+        toast('Gerando PDF com fotos proporcionais...', 'info');
         try {
           const blob = await buildOsPdfBlob(os);
-          const fileName = `MAAF_OS_${os.numeroOs}_${os.placa}.pdf`;
+          const fileName = `${state.empresaAtual.empresaId}_OS_${os.numeroOs}_${os.placa}.pdf`;
           if (baixar) {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -3333,7 +3178,7 @@
 
         const dur = os.duracaoLimpeza || (os.dataInicioLimpeza && os.dataFimLimpeza ? calcDuracaoLimpeza(os.dataInicioLimpeza, os.dataFimLimpeza) : '');
         const itensTxt = (os.itens || []).map(i => `• ${i.nome} (${fmtBRL(i.preco)})`).join('\n');
-        const msg = `Olá, *${os.clienteNome}*! 🚗✨\n\nA limpeza do seu veículo *${os.modelo} (${os.placa})* foi *FINALIZADA* na *${state.config.nomeEmpresa}*!\n\n*OS #${os.numeroOs}*${dur ? `\n*Tempo de limpeza:* ${dur}` : ''}\n${itensTxt}\n*Total:* ${fmtBRL(os.valorTotal)}\n\nSegue o relatório em PDF com o registro de Antes e Depois. Aguardamos você!`;
+        const msg = `Olá, *${os.clienteNome}*! 🚗✨\n\nA limpeza do seu veículo *${os.modelo} (${os.placa})* foi *FINALIZADA* na *${state.empresaAtual.nomeEmpresa}*!\n\n*OS #${os.numeroOs}*${dur ? `\n*Tempo de limpeza:* ${dur}` : ''}\n${itensTxt}\n*Total:* ${fmtBRL(os.valorTotal)}\n\nSegue o relatório em PDF com o registro de Antes e Depois. Aguardamos você!`;
 
         const pdfFile = new File([blob], fileName, { type: 'application/pdf' });
 
@@ -3366,7 +3211,7 @@
         toast(`Gerando fechamento de caixa (${fmtDateOnlyBR(targetDate)})...`, 'info');
         try {
           const docPdf = await buildFechamentoCaixaPdf(targetDate);
-          docPdf.save(`MAAF_Fechamento_Caixa_${state.empresaId}_${targetDate}.pdf`);
+          docPdf.save(`Fechamento_${state.empresaAtual.empresaId}_${targetDate}.pdf`);
           toast('Relatório de fechamento diário baixado!', 'success');
         } catch (err) {
           console.error(err);
@@ -3380,7 +3225,6 @@
         if (!os) return;
         const forma = document.getElementById('fin-os-forma').value;
         const now = new Date().toISOString();
-        const valor = Number(os.valorTotal || 0);
 
         await updateDoc(doc(db, 'ordens_servico', osId), {
           status: 'entregue',
@@ -3389,31 +3233,19 @@
           dataConclusao: now
         });
 
-        if (valor > 0) {
-          await addDoc(collection(db, 'financeiro'), {
-            empresaId: state.empresaId,
-            tipo: 'entrada',
-            categoria: 'Ordem de Serviço',
-            descricao: `OS #${os.numeroOs} - ${os.placa} (${os.clienteNome})`,
-            valor,
-            formaPagamento: forma,
-            osId,
-            data: now
-          });
-
-          // Soma +1 selo no Cartão Fidelidade para lavagens pagas avulsas
-          if (state.config.fidelidadeAtiva !== false && os.clienteId && (!os.tipoBeneficio || os.tipoBeneficio === 'nenhum')) {
-            const cli = state.clientes.find(c => c.id === os.clienteId);
-            if (cli) {
-              await updateDoc(doc(db, 'clientes', cli.id), {
-                fidelidadeSelos: Number(cli.fidelidadeSelos || 0) + 1
-              });
-            }
-          }
-        }
+        await addDoc(collection(db, 'financeiro'), {
+          empresaId: state.empresaAtual.empresaId,
+          tipo: 'entrada',
+          categoria: 'Ordem de Serviço',
+          descricao: `OS #${os.numeroOs} - ${os.placa} (${os.clienteNome})`,
+          valor: Number(os.valorTotal || 0),
+          formaPagamento: forma,
+          osId,
+          data: now
+        });
 
         closeModal();
-        toast(`OS #${os.numeroOs} finalizada${valor > 0 ? ' e lançada no caixa' : ''}!`, 'success');
+        toast(`OS #${os.numeroOs} finalizada e lançada no caixa!`, 'success');
       },
 
       async deleteOs(osId) {
@@ -3423,16 +3255,16 @@
         toast('OS excluída.', 'info');
       },
 
-      // --- Clientes & Veículos ---
       async saveCliente(e, id) {
         e.preventDefault();
+        const eid = state.empresaAtual.empresaId;
         const nome = document.getElementById('c-nome').value.trim();
         const whatsapp = document.getElementById('c-whats').value.trim();
         const digits = onlyDigits(whatsapp);
         if (digits.length < 4) return toast('Informe um número de celular válido.', 'error');
         const pinCliente = digits.slice(-4);
         const payload = {
-          empresaId: state.empresaId,
+          empresaId: eid,
           nome,
           whatsapp,
           pinCliente,
@@ -3444,7 +3276,6 @@
           if (id) {
             await updateDoc(doc(db, 'clientes', id), payload);
           } else {
-            payload.fidelidadeSelos = 0;
             payload.criadoEm = new Date().toISOString();
             const ref = await addDoc(collection(db, 'clientes'), payload);
             clienteId = ref.id;
@@ -3452,7 +3283,7 @@
             const modelo = document.getElementById('c-v-modelo')?.value.trim();
             if (placa && modelo) {
               await addDoc(collection(db, 'veiculos'), {
-                empresaId: state.empresaId,
+                empresaId: eid,
                 clienteId,
                 placa,
                 modelo,
@@ -3483,7 +3314,7 @@
         const modelo = document.getElementById('v-modelo').value.trim();
         if (!placa || !modelo) return;
         await addDoc(collection(db, 'veiculos'), {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           clienteId,
           placa,
           modelo,
@@ -3501,7 +3332,6 @@
         toast('Veículo removido.', 'info');
       },
 
-      // --- Agendamentos ---
       async saveAgendamentoAdmin(e) {
         e.preventDefault();
         const vid = document.getElementById('ag-veic').value;
@@ -3509,7 +3339,7 @@
         const c = state.clientes.find(x => x.id === v?.clienteId);
         if (!v || !c) return;
         await addDoc(collection(db, 'agendamentos'), {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           clienteId: c.id,
           clienteNome: c.nome,
           clienteWhatsapp: c.whatsapp,
@@ -3535,7 +3365,7 @@
         const c = state.clientes.find(x => x.id === state.session.id);
         if (!v || !c) return;
         await addDoc(collection(db, 'agendamentos'), {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           clienteId: c.id,
           clienteNome: c.nome,
           clienteWhatsapp: c.whatsapp,
@@ -3569,11 +3399,10 @@
         toast('Agendamento cancelado.', 'info');
       },
 
-      // --- Financeiro ---
       async saveDespesa(e) {
         e.preventDefault();
         await addDoc(collection(db, 'financeiro'), {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           tipo: 'saida',
           descricao: document.getElementById('desp-desc').value.trim(),
           valor: Number(document.getElementById('desp-val').value || 0),
@@ -3590,27 +3419,18 @@
         toast('Lançamento excluído.', 'info');
       },
 
-      // --- Configurações / Lavadores / Serviços ---
       async saveConfig(e) {
         e.preventDefault();
         const pin = onlyDigits(document.getElementById('cfg-pin').value);
         if (pin.length !== 4) return toast('A senha do Admin deve ter 4 dígitos.', 'error');
-        const nomeEmpresa = document.getElementById('cfg-nome').value.trim();
-        const fidelidadeAtiva = document.getElementById('cfg-fid-ativa').checked;
-        const fidelidadeMeta = Math.max(2, Number(document.getElementById('cfg-fid-meta').value || 10));
-
-        await setDoc(doc(db, 'config', `empresa_${state.empresaId}`), {
-          ...state.config,
-          empresaId: state.empresaId,
-          nomeEmpresa,
+        const eid = state.empresaAtual.empresaId;
+        await updateDoc(doc(db, 'empresas', eid), {
+          nomeEmpresa: document.getElementById('cfg-nome').value.trim(),
           whatsappEmpresa: document.getElementById('cfg-whats').value.trim(),
           endereco: document.getElementById('cfg-end').value.trim(),
-          adminPin: pin,
-          fidelidadeAtiva,
-          fidelidadeMeta
-        }, { merge: true });
-        await updateDoc(doc(db, 'empresas', state.empresaId), { nome: nomeEmpresa, adminPin: pin });
-        toast('Configurações da unidade salvas!', 'success');
+          adminPin: pin
+        });
+        toast('Configurações da empresa salvas!', 'success');
       },
 
       async saveLavador(e, id) {
@@ -3618,7 +3438,7 @@
         const pin = onlyDigits(document.getElementById('lav-pin').value);
         if (pin.length !== 4) return toast('A senha do lavador deve ter 4 dígitos.', 'error');
         const payload = {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           nome: document.getElementById('lav-nome').value.trim(),
           pin,
           comissao: Number(document.getElementById('lav-comissao').value || 0),
@@ -3642,7 +3462,7 @@
       async saveServico(e, id) {
         e.preventDefault();
         const payload = {
-          empresaId: state.empresaId,
+          empresaId: state.empresaAtual.empresaId,
           nome: document.getElementById('srv-nome').value.trim(),
           categoria: document.getElementById('srv-cat').value,
           precos: {
