@@ -1,0 +1,25 @@
+{
+  "name": "MAAF Lava Jato - Gestão & Estética Automotiva",
+  "short_name": "MAAF Lava Jato",
+  "description": "Sistema de Gestão de Pátio, Ordens de Serviço, Vistoria e Estética Automotiva — MAAF Sistemas",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#02102E",
+  "theme_color": "#0066FF",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
