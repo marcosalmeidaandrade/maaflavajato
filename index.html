@@ -393,6 +393,7 @@
       dashboardPeriod: 7,
       searchClientes: '',
       financeiroDate: getLocalDateISO(),
+      gestaoFinanceiraMes: getLocalDateISO().slice(0, 7),
       selectedEmpresaId: DEFAULT_EMPRESA_ID,
       masterAuthenticated: false,
       empresas: [], // Coleção global 'empresas'
@@ -841,7 +842,8 @@
           { id: 'estoque', label: 'Estoque', icon: 'fa-boxes-stacked' },
           { id: 'fornecedores', label: 'Fornecedores', mobileLabel: 'Fornec.', icon: 'fa-truck-field' },
           { id: 'convenios', label: 'Convênios', icon: 'fa-building' },
-          { id: 'financeiro', label: 'Caixa', icon: 'fa-wallet' },
+          { id: 'caixa', label: 'Caixa', icon: 'fa-wallet' },
+          { id: 'financeiro', label: 'Financeiro', icon: 'fa-chart-pie' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
         ];
       }
@@ -941,10 +943,22 @@
           subEl.textContent = 'Cadastro de fornecedores para notas fiscais';
           main.innerHTML = renderFornecedores();
           break;
+        case 'caixa':
+          titleEl.textContent = 'Caixa';
+          subEl.textContent = 'Entradas, saídas e fechamento diário';
+          main.innerHTML = renderCaixa();
+          break;
         case 'financeiro':
-          titleEl.textContent = 'Financeiro & Fechamento';
-          subEl.textContent = 'Fluxo de caixa, comissões e fechamento diário em PDF';
-          main.innerHTML = renderFinanceiro();
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Financeiro';
+          subEl.textContent = 'Contas a pagar e a receber · Previsto e realizado';
+          main.innerHTML = renderGestaoFinanceira();
+          break;
+        case 'plano':
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Plano de contas';
+          subEl.textContent = 'Grupos e contas de receitas e despesas';
+          main.innerHTML = renderPlanoContas();
           break;
         case 'comissoes':
           titleEl.textContent = 'Minhas Comissões';
@@ -1019,7 +1033,7 @@
       ];
       const atalhos = [
         ['Pátio', 'fa-car-side', 'patio'], ['Agenda', 'fa-calendar-days', 'agenda'],
-        ['Caixa', 'fa-wallet', 'financeiro'], ['Orçamentos', 'fa-file-invoice-dollar', 'orcamentos'],
+        ['Caixa', 'fa-wallet', 'caixa'], ['Financeiro', 'fa-chart-pie', 'financeiro'], ['Orçamentos', 'fa-file-invoice-dollar', 'orcamentos'],
         ['Estoque', 'fa-boxes-stacked', 'estoque'], ['Vendas', 'fa-basket-shopping', 'comercial'],
         ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores', 'Fornec.']
       ];
@@ -1499,8 +1513,8 @@
       button.disabled = true;
       try {
         await runTransaction(db, async transaction => {
-          const [nota, fornecedor, ...produtos] = await Promise.all([
-            transaction.get(notaRef), transaction.get(commerceRef(fornecedorId)), ...produtosRefs.map(ref => transaction.get(ref))
+          const [plano, nota, fornecedor, ...produtos] = await Promise.all([
+            lerPlano(transaction, empresaId), transaction.get(notaRef), transaction.get(commerceRef(fornecedorId)), ...produtosRefs.map(ref => transaction.get(ref))
           ]);
           if (nota.exists()) throw new Error('Esta nota já foi registrada para o fornecedor.');
           const f = fornecedor.data();
@@ -1520,7 +1534,9 @@
           }
           transaction.set(notaRef, { empresaId, tipo: 'notaEntrada', criadoEm, fornecedorId, fornecedorNome: f.nome, numero, serie, emissao, condicao,
             valor: total / 100, parcelas, itens: itens.map(i => ({ produtoId: i.id, nome: nomes.get(i.id), quantidade: i.quantidade, custo: i.custoCentavos / 100 })) });
-          parcelas.forEach((p, index) => transaction.set(contas[index], { empresaId, tipo: 'conta_pagar', status: 'aberta', categoria: 'Nota fiscal de entrada',
+          const planoContaId = vincularPlano(transaction, plano, 'compras_estoque', 'despesa', parcelas.length)
+            || vincularPlano(transaction, plano, 'outras_despesas', 'despesa', parcelas.length);
+          parcelas.forEach((p, index) => transaction.set(contas[index], { empresaId, tipo: 'conta_pagar', status: 'aberta', categoria: 'Nota fiscal de entrada', planoContaId,
             notaId: notaRef.id, fornecedorId, fornecedorNome: f.nome, condicao, ...p, criadoEm,
             descricao: `NF ${numero} · ${f.nome} · ${p.numero}/${quantidadeParcelas}` }));
         });
@@ -1964,11 +1980,179 @@
     // -------------------------------------------------------------------------
     // TELA 4: FINANCEIRO & FECHAMENTO DIÁRIO EM PDF
     // -------------------------------------------------------------------------
-    function renderFinanceiro() {
+    const gruposPadrao = [
+      ['receita_servicos', 'receita', 'Serviços automotivos', [
+        ['lavagens', 'Lavagens'], ['detalhamento', 'Estética e detalhamento'], ['polimento', 'Polimento e proteção'],
+        ['convenios_receita', 'Convênios e frotas'], ['pacotes_receita', 'Pacotes e assinaturas']
+      ]],
+      ['receita_comercial', 'receita', 'Vendas e outras receitas', [['revenda', 'Venda de produtos'], ['outras_receitas', 'Outras receitas']]],
+      ['despesa_operacao', 'despesa', 'Insumos e operação', [
+        ['compras_estoque', 'Compras e notas de estoque'], ['quimicos', 'Produtos químicos e insumos'],
+        ['consumo', 'Água, energia e esgoto'], ['equipamentos', 'Manutenção de equipamentos'], ['equip_protecao', 'EPIs e materiais de trabalho']
+      ]],
+      ['despesa_equipe', 'despesa', 'Equipe e serviços', [['pessoal', 'Salários e encargos'], ['comissoes_despesa', 'Comissões'], ['terceiros', 'Serviços terceirizados']]],
+      ['despesa_adm', 'despesa', 'Administrativas e financeiras', [
+        ['aluguel', 'Aluguel e condomínio'], ['sistemas', 'Sistemas e comunicação'], ['marketing', 'Marketing'],
+        ['taxas', 'Taxas bancárias e de cartão'], ['tributos', 'Impostos e tributos'], ['outras_despesas', 'Outras despesas']
+      ]]
+    ];
+    const planoPadrao = () => gruposPadrao.flatMap(([id, natureza, nome, contas]) => [
+      { id, natureza, nome, pai: '', ativo: true, vinculos: 0 },
+      ...contas.map(([idConta, nomeConta]) => ({ id: idConta, natureza, nome: nomeConta, pai: id, ativo: true, vinculos: 0 }))
+    ]);
+    const planoFinanceiro = { empresaId: '', itens: [], carregando: false, erro: false, pedido: 0 };
+    const planoRef = empresaId => doc(db, 'planos_contas', empresaId);
+
+    function contaAtiva(itens, id, natureza) {
+      const item = itens.find(c => c.id === id && c.pai && c.natureza === natureza && c.ativo);
+      return item && itens.some(c => c.id === item.pai && c.ativo) ? item : null;
+    }
+
+    async function carregarPlanoContas() {
+      if (state.session?.role !== 'admin') return;
+      const empresaId = state.empresaAtual.empresaId;
+      const session = state.session;
+      const pedido = ++planoFinanceiro.pedido;
+      Object.assign(planoFinanceiro, { empresaId, carregando: true, erro: false });
+      if (['financeiro', 'plano'].includes(state.currentTab)) renderCurrentTab();
+      try {
+        const snap = await getDoc(planoRef(empresaId));
+        if (pedido !== planoFinanceiro.pedido || state.session !== session || state.empresaAtual.empresaId !== empresaId) return;
+        planoFinanceiro.itens = snap.data()?.itens ?? planoPadrao();
+      } catch (error) {
+        if (pedido !== planoFinanceiro.pedido || state.session !== session) return;
+        planoFinanceiro.itens = [];
+        planoFinanceiro.erro = true;
+        console.error(error);
+      }
+      planoFinanceiro.carregando = false;
+      if (['financeiro', 'plano'].includes(state.currentTab)) renderCurrentTab();
+    }
+
+    async function lerPlano(transaction, empresaId) {
+      const ref = planoRef(empresaId);
+      const snap = await transaction.get(ref);
+      return { ref, empresaId, itens: snap.data()?.itens ?? planoPadrao() };
+    }
+
+    function vincularPlano(transaction, plano, id, natureza, quantidade = 1) {
+      const conta = contaAtiva(plano.itens, id, natureza);
+      if (!conta) return '';
+      const itens = plano.itens.map(c => c.id === id ? { ...c, vinculos: (c.vinculos || 0) + quantidade } : c);
+      transaction.set(plano.ref, { empresaId: plano.empresaId, itens });
+      return id;
+    }
+
+    function rotuloPlano(id) {
+      const itens = planoFinanceiro.empresaId === state.empresaAtual.empresaId ? planoFinanceiro.itens : [];
+      const conta = itens.find(c => c.id === id);
+      if (!conta) return 'Sem classificação';
+      const grupo = itens.find(g => g.id === conta.pai);
+      return [grupo?.nome, conta.nome].filter(Boolean).join(' / ');
+    }
+
+    function renderPlanoContas() {
+      const itens = planoFinanceiro.itens;
+      const action = 'rounded-lg px-2 py-1 text-xs font-bold text-blue-700 dark:text-blue-300';
+      const linha = (c, desativada) => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 dark:bg-slate-800">
+        <p class="text-sm font-bold">${escapeHtml(c.nome)} ${desativada ? '<span class="text-xs text-slate-500 dark:text-slate-400">· Inativa</span>' : ''}</p>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" class="${action}" data-id="${escapeHtml(c.id)}" onclick="app.openContaPlano(this.dataset.id)">Editar</button>
+          <button type="button" class="${action}" data-id="${escapeHtml(c.id)}" onclick="app.alterarContaPlano(this, 'alternar')">${c.ativo ? 'Inativar' : 'Reativar'}</button>
+          <button type="button" class="rounded-lg px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300" data-id="${escapeHtml(c.id)}" onclick="app.alterarContaPlano(this, 'excluir')">Excluir</button>
+        </div>
+      </div>`;
+      return `<div class="flex flex-wrap gap-2">
+        <button type="button" class="${commerceAction}" onclick="app.switchTab('financeiro')">Voltar ao Financeiro</button>
+        ${!planoFinanceiro.carregando && !planoFinanceiro.erro ? `
+          <button type="button" class="${commerceAction}" onclick="app.openContaPlano('', 'grupo')">Novo grupo</button>
+          <button type="button" class="${commerceAction}" onclick="app.openContaPlano('', 'conta')">Nova conta</button>` : ''}
+      </div>
+      ${planoFinanceiro.carregando ? '<p role="status">Carregando plano de contas…</p>' : planoFinanceiro.erro ? '<p role="alert">Não foi possível carregar o plano de contas.</p>' : `
+        ${['receita', 'despesa'].map(natureza => `<section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <h2 class="font-extrabold">${natureza === 'receita' ? 'Receitas' : 'Despesas'}</h2>
+          ${itens.filter(c => !c.pai && c.natureza === natureza).map(grupo => `<article class="space-y-2 border-t border-slate-200 pt-2 dark:border-slate-800">
+            ${linha(grupo, !grupo.ativo)}
+            <div class="space-y-1 border-l border-slate-300 pl-3 dark:border-slate-700">
+              ${itens.filter(c => c.pai === grupo.id).map(conta => linha(conta, !grupo.ativo || !conta.ativo)).join('') || '<p class="text-xs text-slate-500">Sem contas neste grupo.</p>'}
+            </div>
+          </article>`).join('') || '<p class="text-sm text-slate-500">Nenhum grupo cadastrado.</p>'}
+        </section>`).join('')}`}`;
+    }
+
+    function titulosFinanceiros() {
+      const avulsos = state.financeiro.filter(f => ['conta_pagar', 'conta_receber'].includes(f.tipo));
+      const convenios = state.ordens.filter(os => ['pendente', 'recebido'].includes(os.faturamentoConvenio)).map(os => ({
+        id: os.id, origem: 'convenio', tipo: 'conta_receber', descricao: `Convênio · OS #${os.numeroOs} · ${os.placa}`,
+        valor: os.valorTotal, vencimento: os.vencimentoConvenio || getLocalDateISO(new Date(os.dataConclusao)),
+        status: os.faturamentoConvenio === 'pendente' ? 'aberta' : 'paga',
+        dataBaixa: os.recebidoEm ? getLocalDateISO(new Date(os.recebidoEm)) : '', planoContaId: os.planoContaId
+      }));
+      return [...avulsos, ...convenios];
+    }
+
+    function renderGestaoFinanceira() {
+      const mes = state.gestaoFinanceiraMes;
+      const titulos = titulosFinanceiros();
+      const previsto = titulos.filter(item => item.vencimento?.startsWith(mes));
+      const realizado = state.financeiro.filter(item => ['entrada', 'saida'].includes(item.tipo) && item.data
+        && (item.dataBaixa || getLocalDateISO(new Date(item.data))).startsWith(mes));
+      const total = (items, tipo) => items.filter(item => item.tipo === tipo).reduce((soma, item) => soma + cents(item.valor), 0) / 100;
+      const receber = total(previsto, 'conta_receber');
+      const pagar = total(previsto, 'conta_pagar');
+      const entradas = total(realizado, 'entrada');
+      const saidas = total(realizado, 'saida');
+      const panel = 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900';
+      const comissoes = new Map();
+      for (const os of state.ordens) {
+        const data = os.recebidoEm || os.dataConclusao || os.dataEntrada;
+        if (!os.pago || !os.lavadorId || !data || !getLocalDateISO(new Date(data)).startsWith(mes)) continue;
+        const grupo = comissoes.get(os.lavadorId) || { nome: os.lavadorNome, total: 0 };
+        grupo.total += cents(os.valorComissao || 0);
+        comissoes.set(os.lavadorId, grupo);
+      }
+      return `<div class="flex flex-wrap items-end justify-between gap-3">
+        <label class="text-sm font-bold">Competência<input type="month" class="${commerceInput}" value="${escapeHtml(mes)}" onchange="app.setGestaoFinanceiraMes(this.value)" /></label>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="${commerceAction}" onclick="app.openPlanoContas()">Plano de contas</button>
+          <button type="button" class="${commerceAction}" onclick="app.openTituloFinanceiro('conta_pagar')">Nova conta a pagar</button>
+          <button type="button" class="${commerceAction}" onclick="app.openTituloFinanceiro('conta_receber')">Nova conta a receber</button>
+        </div>
+      </div>
+      <section class="grid gap-3 sm:grid-cols-2">
+        <div class="${panel}"><h2 class="font-extrabold">Previsto por vencimento</h2>
+          <div class="space-y-1 text-sm"><p>A receber ${fmtBRL(receber)}</p><p>A pagar ${fmtBRL(pagar)}</p><p class="font-bold">Saldo previsto ${fmtBRL(receber - pagar)}</p></div>
+        </div>
+        <div class="${panel}"><h2 class="font-extrabold">Realizado pela data da baixa</h2>
+          <div class="space-y-1 text-sm"><p>Entradas ${fmtBRL(entradas)}</p><p>Saídas ${fmtBRL(saidas)}</p><p class="font-bold">Saldo realizado ${fmtBRL(entradas - saidas)}</p></div>
+        </div>
+      </section>
+      ${[['conta_pagar', 'Contas a pagar'], ['conta_receber', 'Contas a receber']].map(([tipo, titulo]) => {
+        const abertas = titulos.filter(item => item.tipo === tipo && item.status === 'aberta');
+        const lista = titulos.filter(item => item.tipo === tipo && (item.status === 'aberta' || item.vencimento?.startsWith(mes) || item.dataBaixa?.startsWith(mes)))
+          .sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)));
+        return `<section class="${panel}">
+          <div class="flex flex-wrap justify-between gap-2"><h2 class="font-extrabold">${titulo}</h2>
+            <p class="text-sm font-bold">${fmtBRL(total(abertas, tipo))} em aberto</p></div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Exibe títulos em aberto de todos os meses e baixados da competência.</p>
+          ${lista.map(item => `<article class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
+            <div><p class="font-bold">${escapeHtml(item.descricao)} · ${fmtBRL(item.valor)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(rotuloPlano(item.planoContaId))} · Vencimento ${escapeHtml(fmtDateOnlyBR(item.vencimento))}</p>
+              <p class="text-xs ${item.status === 'aberta' && item.vencimento < getLocalDateISO() ? 'font-bold text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'}">
+                ${item.status === 'aberta' ? (item.vencimento < getLocalDateISO() ? 'Vencido' : 'Em aberto') : 'Baixado' + (item.dataBaixa ? ' em ' + escapeHtml(fmtDateOnlyBR(item.dataBaixa)) : '')}</p>
+            </div>
+            ${item.status === 'aberta' ? `<button type="button" class="${commerceAction}" data-id="${escapeHtml(item.id)}" onclick="app.${item.origem === 'convenio' ? 'openReceberConvenio' : 'openBaixaConta'}(this.dataset.id)">Dar baixa</button>` : ''}
+          </article>`).join('') || '<p class="text-sm text-slate-500">Nenhum título para exibir.</p>'}
+        </section>`;
+      }).join('')}
+      <details class="${panel}"><summary class="cursor-pointer font-bold">Comissões da equipe na competência</summary>
+        ${[...comissoes.values()].map(c => `<p class="flex justify-between gap-2 text-sm"><span>${escapeHtml(c.nome)}</span><strong>${fmtBRL(c.total / 100)}</strong></p>`).join('') || '<p class="text-sm text-slate-500">Nenhuma comissão no período.</p>'}
+      </details>`;
+    }
+
+    function renderCaixa() {
       const targetDate = state.financeiroDate || getLocalDateISO();
-      const contasPagar = state.financeiro.filter(f => f.tipo === 'conta_pagar' && f.status === 'aberta')
-        .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
-      const movsDia = state.financeiro.filter(f => isSameLocalDate(f.data, targetDate));
+      const movsDia = state.financeiro.filter(f => ['entrada', 'saida'].includes(f.tipo) && isSameLocalDate(f.data, targetDate));
       const entradasDia = movsDia.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidasDia = movsDia.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldoDia = entradasDia - saidasDia;
@@ -1976,14 +2160,6 @@
       const entradasGeral = state.financeiro.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidasGeral = state.financeiro.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldoGeral = entradasGeral - saidasGeral;
-
-      const comissoesDiaMap = {};
-      state.ordens.filter(o => o.pago && o.lavadorId && isSameLocalDate(o.recebidoEm || o.dataConclusao || o.dataEntrada, targetDate)).forEach(o => {
-        if (!comissoesDiaMap[o.lavadorId]) comissoesDiaMap[o.lavadorId] = { nome: o.lavadorNome, qtd: 0, total: 0 };
-        comissoesDiaMap[o.lavadorId].qtd += 1;
-        comissoesDiaMap[o.lavadorId].total += Number(o.valorComissao || 0);
-      });
-      const comissoesDiaLista = Object.values(comissoesDiaMap);
 
       const formasMap = {};
       movsDia.filter(f => f.tipo === 'entrada').forEach(f => {
@@ -2045,34 +2221,6 @@
         ` : ''}
 
         <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <h3 class="text-sm font-extrabold"><i class="fa-solid fa-hand-holding-dollar text-[#0066FF] dark:text-[#00E5FF] mr-2"></i>Comissões do Dia (${fmtDateOnlyBR(targetDate)})</h3>
-          ${comissoesDiaLista.length === 0 ? `<p class="text-xs text-slate-400">Nenhuma comissão gerada nesta data.</p>` : `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              ${comissoesDiaLista.map(c => `
-                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between">
-                  <div>
-                    <p class="text-sm font-bold">${c.nome}</p>
-                    <p class="text-[11px] text-slate-500">${c.qtd} serviço(s) pago(s)</p>
-                  </div>
-                  <span class="text-sm font-extrabold text-emerald-500">${fmtBRL(c.total)}</span>
-                </div>
-              `).join('')}
-            </div>
-          `}
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-extrabold">Contas a pagar · Notas fiscais</h3>
-            <span class="text-sm font-bold">${fmtBRL(contasPagar.reduce((soma, conta) => soma + Number(conta.valor), 0))} em aberto</span>
-          </div>
-          ${contasPagar.map(conta => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 dark:border-slate-800">
-            <div><p class="text-sm font-bold">${escapeHtml(conta.descricao)} · ${fmtBRL(conta.valor)}</p>
-              <p class="text-xs ${conta.vencimento < getLocalDateISO() ? 'text-red-600 dark:text-red-300' : 'text-slate-500'}">Vencimento ${fmtDateOnlyBR(conta.vencimento)}</p></div>
-            <button type="button" class="${commerceAction}" data-id="${escapeHtml(conta.id)}" onclick="app.openBaixaConta(this.dataset.id)">Dar baixa</button>
-          </div>`).join('') || '<p class="text-sm text-slate-500">Nenhuma parcela de nota fiscal em aberto.</p>'}
-        </div>
-        <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
           <h3 class="text-sm font-extrabold">Movimentações de ${fmtDateOnlyBR(targetDate)} (${movsDia.length})</h3>
           ${movsDia.length === 0 ? `<p class="text-xs text-slate-400">Nenhuma movimentação registrada nesta data.</p>` : `
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2086,7 +2234,7 @@
                     <span class="text-sm font-extrabold ${f.tipo === 'entrada' ? 'text-emerald-500' : 'text-rose-500'}">
                       ${f.tipo === 'entrada' ? '+' : '-'} ${fmtBRL(f.valor)}
                     </span>
-                    ${f.contaId ? '' : `<button type="button" data-id="${escapeHtml(f.id)}" onclick="app.deleteFinanceiro(this.dataset.id)" class="text-slate-400 hover:text-rose-500"><i class="fa-solid fa-trash text-xs"></i></button>`}
+                    ${f.contaId || f.convenioId ? '' : `<button type="button" data-id="${escapeHtml(f.id)}" onclick="app.deleteFinanceiro(this.dataset.id)" class="text-slate-400 hover:text-rose-500"><i class="fa-solid fa-trash text-xs"></i></button>`}
                   </div>
                 </div>
               `).join('')}
@@ -2855,6 +3003,9 @@
             </select>
           </div>
           ${campoBaixa()}
+          ${os.convenioId ? `<label class="block text-sm font-bold" hidden>Vencimento no convênio
+            <input name="vencimentoConvenio" type="date" value="${getLocalDateISO()}" class="${commerceInput}" disabled />
+          </label>` : ''}
           <button id="fin-os-confirmar" type="submit" class="w-full py-3.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">
             Confirmar Pagamento e Entregar Veículo
           </button>
@@ -2868,6 +3019,12 @@
         dataBaixa.disabled = faturar;
         dataBaixa.required = !faturar;
         dataBaixa.closest('label').hidden = faturar;
+        const vencimento = confirmar.form.elements.vencimentoConvenio;
+        if (vencimento) {
+          vencimento.disabled = !faturar;
+          vencimento.required = faturar;
+          vencimento.closest('label').hidden = !faturar;
+        }
         confirmar.textContent = faturar ? 'Entregar e faturar no convênio' : 'Confirmar recebimento e entregar veículo';
       };
       pagamento.addEventListener('change', atualizarConfirmacao);
@@ -3274,7 +3431,7 @@
       const docPdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
       const pageW = 210;
 
-      const movs = state.financeiro.filter(f => isSameLocalDate(f.data, targetDate));
+      const movs = state.financeiro.filter(f => ['entrada', 'saida'].includes(f.tipo) && isSameLocalDate(f.data, targetDate));
       const entradas = movs.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saidas = movs.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
       const saldo = entradas - saidas;
@@ -3284,17 +3441,6 @@
         const k = f.formaPagamento || 'Outros';
         formasMap[k] = (formasMap[k] || 0) + Number(f.valor || 0);
       });
-
-      const comissoesMap = {};
-      const osPagasDia = state.ordens.filter(o => o.pago && isSameLocalDate(o.recebidoEm || o.dataConclusao || o.dataEntrada, targetDate));
-      osPagasDia.forEach(o => {
-        if (!o.lavadorId) return;
-        if (!comissoesMap[o.lavadorId]) comissoesMap[o.lavadorId] = { nome: o.lavadorNome, qtd: 0, total: 0 };
-        comissoesMap[o.lavadorId].qtd += 1;
-        comissoesMap[o.lavadorId].total += Number(o.valorComissao || 0);
-      });
-      const comissoesLista = Object.values(comissoesMap);
-      const totalComissoes = comissoesLista.reduce((s, c) => s + c.total, 0);
 
       docPdf.setFillColor(2, 16, 46);
       docPdf.rect(0, 0, pageW, 34, 'F');
@@ -3367,33 +3513,6 @@
           y += 5.5;
         });
         y += 3;
-      }
-
-      docPdf.setTextColor(2, 16, 46);
-      docPdf.setFont('helvetica', 'bold');
-      docPdf.setFontSize(11);
-      docPdf.text(`Comissões da Equipe (${osPagasDia.length} OS pagas no dia)`, 14, y);
-      y += 3;
-      docPdf.setDrawColor(0, 102, 255);
-      docPdf.line(14, y, pageW - 14, y);
-      y += 6;
-
-      docPdf.setFont('helvetica', 'normal');
-      docPdf.setFontSize(9.5);
-      docPdf.setTextColor(30, 30, 30);
-      if (comissoesLista.length === 0) {
-        docPdf.text('Nenhuma comissão registrada nesta data.', 14, y);
-        y += 7;
-      } else {
-        comissoesLista.forEach(c => {
-          docPdf.text(`• ${c.nome} (${c.qtd} serviço(s))`, 16, y);
-          docPdf.text(fmtBRL(c.total), pageW - 14, y, { align: 'right' });
-          y += 5.5;
-        });
-        docPdf.setFont('helvetica', 'bold');
-        docPdf.text('Total de Comissões do Dia:', 16, y + 1);
-        docPdf.text(fmtBRL(totalComissoes), pageW - 14, y + 1, { align: 'right' });
-        y += 9;
       }
 
       if (y > 240) { docPdf.addPage(); y = 18; }
@@ -3699,6 +3818,10 @@
       switchTab(tab) {
         if (!getNavItems().some(item => item.id === tab)) return;
         state.currentTab = tab;
+        if (tab === 'financeiro') {
+          carregarPlanoContas();
+          return;
+        }
       if (tab === 'convenios') {
         carregarConvenios();
         return;
@@ -3723,6 +3846,167 @@
         if (state.session?.role !== 'admin') return;
         state.dashboardPeriod = Number(value) === 30 ? 30 : 7;
         renderCurrentTab();
+      },
+
+      setGestaoFinanceiraMes(value) {
+        if (state.session?.role !== 'admin' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
+        state.gestaoFinanceiraMes = value;
+        renderCurrentTab();
+      },
+
+      openPlanoContas() {
+        if (state.session?.role !== 'admin') return;
+        state.currentTab = 'plano';
+        carregarPlanoContas();
+      },
+
+      openContaPlano(id = '', tipo = '') {
+        if (state.session?.role !== 'admin' || planoFinanceiro.carregando || planoFinanceiro.erro) return;
+        const item = planoFinanceiro.itens.find(c => c.id === id);
+        if (id && !item) return;
+        const grupo = item ? !item.pai : tipo === 'grupo';
+        const pais = planoFinanceiro.itens.filter(c => !c.pai && c.ativo);
+        if (!item && !grupo && !pais.length) return toast('Cadastre ou ative um grupo primeiro.', 'error');
+        openModal(item ? 'Editar plano de contas' : grupo ? 'Novo grupo' : 'Nova conta do plano', `
+          <form class="space-y-3" data-id="${escapeHtml(id)}" data-tipo="${grupo ? 'grupo' : 'conta'}" onsubmit="app.salvarContaPlano(event)">
+            <label class="block text-sm font-bold">Nome<input name="nome" value="${escapeHtml(item?.nome)}" maxlength="90" required class="${commerceInput}" /></label>
+            ${item ? '' : grupo ? `<label class="block text-sm font-bold">Natureza
+              <select name="natureza" class="${commerceInput}"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
+            </label>` : `<label class="block text-sm font-bold">Grupo
+              <select name="pai" class="${commerceInput}" required><option value="">Selecione</option>
+                ${pais.map(p => `<option value="${escapeHtml(p.id)}">${p.natureza === 'receita' ? 'Receita' : 'Despesa'} · ${escapeHtml(p.nome)}</option>`).join('')}
+              </select>
+            </label>`}
+            <button type="submit" class="${commerceAction} w-full">Salvar</button>
+          </form>`);
+      },
+
+      async salvarContaPlano(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        const nome = form.elements.nome.value.trim();
+        if (!nome || button.disabled) return;
+        const empresaId = state.empresaAtual.empresaId;
+        const id = form.dataset.id;
+        const novoId = id || doc(collection(db, 'planos_contas')).id;
+        const pai = form.elements.pai?.value || '';
+        const natureza = form.elements.natureza?.value;
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const plano = await lerPlano(transaction, empresaId);
+            let itens = plano.itens;
+            if (id) {
+              if (!itens.some(c => c.id === id)) throw new Error('Conta indisponível.');
+              itens = itens.map(c => c.id === id ? { ...c, nome } : c);
+            } else {
+              const grupo = itens.find(c => c.id === pai && !c.pai && c.ativo);
+              const naturezaConta = form.dataset.tipo === 'grupo' && ['receita', 'despesa'].includes(natureza) ? natureza : grupo?.natureza;
+              if (!naturezaConta) throw new Error('Selecione um grupo ativo.');
+              itens = [...itens, { id: novoId, nome, pai, natureza: naturezaConta, ativo: true, vinculos: 0 }];
+            }
+            transaction.set(plano.ref, { empresaId, itens });
+          });
+          if (form.isConnected) closeModal();
+          toast('Plano de contas atualizado.', 'success');
+          await carregarPlanoContas();
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível salvar a conta do plano.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      async alterarContaPlano(button, acao) {
+        if (state.session?.role !== 'admin' || button.disabled || !['excluir', 'alternar'].includes(acao)) return;
+        if (acao === 'excluir' && !confirm('Excluir este item do plano de contas?')) return;
+        const empresaId = state.empresaAtual.empresaId;
+        const id = button.dataset.id;
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const plano = await lerPlano(transaction, empresaId);
+            const atual = plano.itens.find(c => c.id === id);
+            if (!atual) throw new Error('Conta indisponível.');
+            if (acao === 'excluir') {
+              if (atual.vinculos > 0) throw new Error('A conta possui títulos vinculados. Você pode inativá-la.');
+              if (plano.itens.some(c => c.pai === id)) throw new Error('Remova as contas do grupo antes de excluí-lo.');
+            }
+            const itens = acao === 'excluir' ? plano.itens.filter(c => c.id !== id)
+              : plano.itens.map(c => c.id === id ? { ...c, ativo: !c.ativo } : c);
+            transaction.set(plano.ref, { empresaId, itens });
+          });
+          toast('Plano de contas atualizado.', 'success');
+          await carregarPlanoContas();
+        } catch (error) {
+          console.error(error);
+          const mensagens = ['A conta possui títulos vinculados. Você pode inativá-la.', 'Remova as contas do grupo antes de excluí-lo.'];
+          toast(mensagens.includes(error.message) ? error.message : 'Não foi possível alterar a conta.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      async openTituloFinanceiro(tipo) {
+        if (state.session?.role !== 'admin' || !['conta_pagar', 'conta_receber'].includes(tipo)) return;
+        const session = state.session;
+        const empresaId = state.empresaAtual.empresaId;
+        const natureza = tipo === 'conta_pagar' ? 'despesa' : 'receita';
+        try {
+          const snap = await getDoc(planoRef(empresaId));
+          if (state.session !== session || state.empresaAtual.empresaId !== empresaId || state.currentTab !== 'financeiro') return;
+          const itens = snap.data()?.itens ?? planoPadrao();
+          const contas = itens.filter(c => contaAtiva(itens, c.id, natureza));
+          if (!contas.length) return toast('Cadastre ou ative uma conta dessa natureza no plano de contas.', 'error');
+          openModal(tipo === 'conta_pagar' ? 'Nova conta a pagar' : 'Nova conta a receber', `<form class="space-y-3" data-tipo="${tipo}" onsubmit="app.salvarTituloFinanceiro(event)">
+            <label class="block text-sm font-bold">Descrição<input name="descricao" required maxlength="150" class="${commerceInput}" /></label>
+            <label class="block text-sm font-bold">Plano de contas<select name="planoConta" class="${commerceInput}" required><option value="">Selecione a conta</option>
+              ${contas.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(itens.find(p => p.id === c.pai)?.nome)} / ${escapeHtml(c.nome)}</option>`).join('')}
+            </select></label>
+            <label class="block text-sm font-bold">Valor (R$)<input type="number" name="valor" step="0.01" min="0.01" required class="${commerceInput}" /></label>
+            <label class="block text-sm font-bold">Vencimento<input type="date" name="vencimento" required class="${commerceInput}" /></label>
+            <button type="submit" class="${commerceAction} w-full">Registrar título</button>
+          </form>`);
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível carregar o plano de contas.', 'error');
+        }
+      },
+
+      async salvarTituloFinanceiro(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        const tipo = form.dataset.tipo;
+        const descricao = form.elements.descricao.value.trim();
+        const valor = cents(form.elements.valor.value);
+        const vencimento = form.elements.vencimento.value;
+        if (button.disabled || !['conta_pagar', 'conta_receber'].includes(tipo)) return;
+        if (!descricao || !Number.isSafeInteger(valor) || valor < 1 || !dataCivilISO(vencimento)) return toast('Confira a descrição, o valor e o vencimento.', 'error');
+        const empresaId = state.empresaAtual.empresaId;
+        const ref = cashDoc();
+        const criadoEm = new Date().toISOString();
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const plano = await lerPlano(transaction, empresaId);
+            const planoContaId = vincularPlano(transaction, plano, form.elements.planoConta.value, tipo === 'conta_pagar' ? 'despesa' : 'receita');
+            if (!planoContaId) throw new Error('A conta selecionada está indisponível.');
+            transaction.set(ref, { empresaId, tipo, descricao, valor: valor / 100, vencimento, criadoEm,
+              planoContaId, status: 'aberta', categoria: 'Título financeiro' });
+          });
+          if (form.isConnected) closeModal();
+          toast('Título registrado no Financeiro.', 'success');
+        } catch (error) {
+          console.error(error);
+          toast(error.message === 'A conta selecionada está indisponível.' ? error.message : 'Não foi possível registrar o título.', 'error');
+        } finally {
+          button.disabled = false;
+        }
       },
 
       reloadOrcamentos: carregarOrcamentos,
@@ -3987,7 +4271,7 @@
             }
             transaction.update(ordemRef, { pago: true, formaPagamento, faturamentoConvenio: 'recebido', recebidoEm: data });
             transaction.set(caixa, { empresaId, tipo: 'entrada', categoria: 'Ordem de Serviço', descricao: `Convênio · OS #${os.numeroOs} · ${os.placa}`,
-              osId, convenioId: os.convenioId, valor: Number(os.valorTotal || 0), formaPagamento, data, dataBaixa: baixa });
+              osId, convenioId: os.convenioId, planoContaId: os.planoContaId || '', valor: Number(os.valorTotal || 0), formaPagamento, data, dataBaixa: baixa });
           });
           if (form.isConnected) closeModal();
           toast('Recebimento registrado no caixa.', 'success');
@@ -4596,6 +4880,8 @@
         const baixa = form.elements.dataBaixa.value;
         const data = dataBaixaISO(baixa);
         if (!faturarConvenio && !data) return toast('Informe a data da baixa.', 'error');
+        const vencimentoConvenio = form.elements.vencimentoConvenio?.value;
+        if (faturarConvenio && !dataCivilISO(vencimentoConvenio)) return toast('Informe o vencimento no convênio.', 'error');
         const now = new Date().toISOString();
         const empresaId = state.empresaAtual.empresaId;
         const ordemRef = doc(db, 'ordens_servico', osId);
@@ -4609,9 +4895,12 @@
             if (ordem?.empresaId !== empresaId || ordem.status === 'entregue') throw new Error('OS indisponível para recebimento.');
             if (faturarConvenio) {
               if (!ordem.convenioId) throw new Error('Esta OS não tem convênio vinculado.');
+              const plano = await lerPlano(transaction, empresaId);
+              const planoContaId = vincularPlano(transaction, plano, 'convenios_receita', 'receita')
+                || vincularPlano(transaction, plano, 'outras_receitas', 'receita');
               transaction.update(ordemRef, {
                 status: 'entregue', pago: false, formaPagamento: 'Convênio',
-                dataConclusao: now, faturamentoConvenio: 'pendente'
+                dataConclusao: now, faturamentoConvenio: 'pendente', vencimentoConvenio, planoContaId
               });
               return;
             }
@@ -4656,9 +4945,20 @@
 
       async deleteOs(osId) {
         if (!confirm('Deseja realmente excluir esta Ordem de Serviço?')) return;
-        await deleteDoc(doc(db, 'ordens_servico', osId));
-        closeModal();
-        toast('OS excluída.', 'info');
+        const empresaId = state.empresaAtual.empresaId;
+        const ref = doc(db, 'ordens_servico', osId);
+        try {
+          await runTransaction(db, async transaction => {
+            const ordem = (await transaction.get(ref)).data();
+            if (ordem?.empresaId !== empresaId || ordem.faturamentoConvenio) throw new Error('OS protegida.');
+            transaction.delete(ref);
+          });
+          closeModal();
+          toast('OS excluída.', 'info');
+        } catch (error) {
+          console.error(error);
+          toast(error.message === 'OS protegida.' ? 'Esta OS está indisponível para exclusão ou possui faturamento no convênio.' : 'Não foi possível excluir a OS.', 'error');
+        }
       },
 
       async saveCliente(e, id) {
@@ -4807,9 +5107,9 @@
 
       openBaixaConta(id) {
         if (state.session?.role !== 'admin') return;
-        const conta = state.financeiro.find(f => f.id === id && f.tipo === 'conta_pagar' && f.status === 'aberta');
+        const conta = state.financeiro.find(f => f.id === id && ['conta_pagar', 'conta_receber'].includes(f.tipo) && f.status === 'aberta');
         if (!conta) return;
-        openModal('Baixa de conta a pagar', `<form class="space-y-3" data-id="${escapeHtml(id)}" onsubmit="app.baixarConta(event)">
+        openModal(conta.tipo === 'conta_pagar' ? 'Baixa de conta a pagar' : 'Baixa de conta a receber', `<form class="space-y-3" data-id="${escapeHtml(id)}" onsubmit="app.baixarConta(event)">
           <p class="text-sm font-bold">${escapeHtml(conta.descricao)} · ${fmtBRL(conta.valor)}</p>
           <p class="text-xs text-slate-500">Vencimento ${fmtDateOnlyBR(conta.vencimento)}</p>
           <label class="block text-sm font-bold">Forma de pagamento<select name="forma" class="${commerceInput}">${paymentOptions}<option>Boleto</option><option>Transferência</option></select></label>
@@ -4837,12 +5137,14 @@
         try {
           await runTransaction(db, async transaction => {
             const conta = (await transaction.get(contaRef)).data();
-            if (conta?.empresaId !== empresaId || conta.tipo !== 'conta_pagar' || conta.status !== 'aberta') {
+            if (conta?.empresaId !== empresaId || !['conta_pagar', 'conta_receber'].includes(conta.tipo) || conta.status !== 'aberta') {
               throw new Error('Conta indisponível para baixa.');
             }
             transaction.update(contaRef, { status: 'paga', dataBaixa: baixa, formaPagamento, movimentoId: caixa.id });
-            transaction.set(caixa, { empresaId, tipo: 'saida', categoria: conta.categoria, descricao: conta.descricao, notaId: conta.notaId,
-              fornecedorId: conta.fornecedorId, contaId: contaRef.id, valor: conta.valor, formaPagamento, data, dataBaixa: baixa });
+            transaction.set(caixa, { empresaId, tipo: conta.tipo === 'conta_pagar' ? 'saida' : 'entrada', categoria: conta.categoria,
+              descricao: conta.descricao, contaId: contaRef.id, valor: conta.valor, formaPagamento, data, dataBaixa: baixa,
+              planoContaId: conta.planoContaId || '',
+              ...(conta.notaId ? { notaId: conta.notaId, fornecedorId: conta.fornecedorId } : {}) });
           });
           if (form.isConnected) closeModal();
           toast('Baixa registrada no caixa na data informada.', 'success');
@@ -4873,7 +5175,7 @@
 
       async deleteFinanceiro(id) {
         const item = state.financeiro.find(f => f.id === id);
-        if (!item || item.contaId || item.tipo === 'conta_pagar') return;
+        if (!item || item.contaId || item.convenioId || ['conta_pagar', 'conta_receber'].includes(item.tipo)) return;
         if (!confirm('Excluir este lançamento do caixa?')) return;
         await deleteDoc(doc(db, 'financeiro', id));
         toast('Lançamento excluído.', 'info');
