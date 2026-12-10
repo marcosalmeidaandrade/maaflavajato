@@ -1781,6 +1781,7 @@
     }
 
     function openNovaOsModal(preVeiculoId = '') {
+      pendingPlacaMatch = null;
       state.tempPhotos = [];
       const preV = preVeiculoId ? state.veiculos.find(v => v.id === preVeiculoId) : null;
       const lavadoresAtivos = state.usuarios.filter(u => u.ativo !== false);
@@ -1788,14 +1789,16 @@
       openModal(`Nova Entrada / OS — ${state.empresaAtual.nomeEmpresa}`, `
         <form onsubmit="app.saveNovaOs(event)" class="space-y-4">
           <div class="p-4 rounded-2xl bg-[#0066FF]/10 border border-[#0066FF]/30 space-y-2.5">
-            <label class="block text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] uppercase">1. Digite a Placa do Veículo *</label>
+            <label for="os-placa" class="block text-xs font-extrabold text-[#0066FF] dark:text-[#00E5FF] uppercase">1. Digite a Placa do Veículo *</label>
             <div class="flex gap-2">
-              <input id="os-placa" type="text" value="${preV?.placa || ''}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
+              <input id="os-placa" type="text" autocomplete="off" aria-describedby="os-placa-hint" value="${preV?.placa || ''}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
                 class="flex-1 px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-lg font-mono font-extrabold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF]" />
               <button type="button" onclick="app.verificarPlacaBtn()" class="px-4 py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shrink-0">
                 <i class="fa-solid fa-magnifying-glass mr-1"></i>Buscar
               </button>
             </div>
+            <div id="os-placa-sugestoes" role="group" aria-label="Sugestões de placas" hidden
+              class="max-h-44 space-y-1 overflow-y-auto rounded-xl bg-white p-1 dark:bg-slate-900"></div>
             <p id="os-placa-hint" class="text-[11px] text-slate-500 dark:text-slate-400">Busca na base da empresa <strong>${state.empresaAtual.empresaId}</strong>.</p>
           </div>
 
@@ -2916,12 +2919,47 @@
 
       verificarPlacaAoDigitar(val) {
         const placa = normPlaca(val);
-        if (placa.length === 7) this.verificarPlacaBtn();
+        const suggestions = document.getElementById('os-placa-sugestoes');
+        suggestions.replaceChildren();
+        suggestions.hidden = true;
+        pendingPlacaMatch = null;
+        document.getElementById('os-veiculo-id').value = '';
+        document.getElementById('os-cliente-id').value = '';
+        document.getElementById('os-confirm-box').classList.add('hidden');
+        document.getElementById('os-rest-form').classList.add('hidden');
+        if (placa.length === 7) return this.verificarPlacaBtn();
+
+        const hint = document.getElementById('os-placa-hint');
+        hint.textContent = 'Digite a placa ou selecione uma sugestão.';
+        if (!placa) return;
+
+        const seen = new Set();
+        for (const vehicle of state.veiculos) {
+          const candidate = normPlaca(vehicle.placa);
+          if (vehicle.empresaId !== state.empresaAtual.empresaId || !candidate.startsWith(placa) || seen.has(candidate)) continue;
+
+          seen.add(candidate);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-slate-800';
+          button.textContent = vehicle.modelo ? `${vehicle.placa} · ${vehicle.modelo}` : vehicle.placa;
+          button.addEventListener('click', () => {
+            document.getElementById('os-placa').value = vehicle.placa;
+            this.verificarPlacaBtn();
+            document.getElementById('os-placa').focus();
+          });
+          suggestions.append(button);
+          if (seen.size === 8) break;
+        }
+        suggestions.hidden = seen.size === 0;
       },
 
       verificarPlacaBtn() {
         const placa = normPlaca(document.getElementById('os-placa')?.value);
         if (placa.length < 6) return toast('Digite uma placa válida para buscar.', 'error');
+        const suggestions = document.getElementById('os-placa-sugestoes');
+        suggestions.replaceChildren();
+        suggestions.hidden = true;
         const v = state.veiculos.find(x => x.empresaId === state.empresaAtual.empresaId && normPlaca(x.placa) === placa);
         const confirmBox = document.getElementById('os-confirm-box');
         const restForm = document.getElementById('os-rest-form');
@@ -2960,11 +2998,9 @@
         document.getElementById('os-modelo').value = v.modelo || '';
         document.getElementById('os-cor').value = v.cor || '';
         document.getElementById('os-porte').value = v.porte || 'M';
-        if (c) {
-          document.getElementById('os-cliente-id').value = c.id;
-          document.getElementById('os-cliente-nome').value = c.nome || '';
-          document.getElementById('os-cliente-whats').value = c.whatsapp || '';
-        }
+        document.getElementById('os-cliente-id').value = c?.id || '';
+        document.getElementById('os-cliente-nome').value = c?.nome || '';
+        document.getElementById('os-cliente-whats').value = c?.whatsapp || '';
         document.getElementById('os-placa-hint').innerHTML = `<span class="text-emerald-500 font-bold"><i class="fa-solid fa-check-circle mr-1"></i>Cliente confirmado: ${c?.nome || ''}</span>`;
         this.atualizarPrecosOs();
       },
@@ -3039,6 +3075,9 @@
 
       async saveNovaOs(e) {
         e.preventDefault();
+        if (document.getElementById('os-rest-form').classList.contains('hidden')) {
+          return toast('Busque a placa e confirme o cliente vinculado, se houver.', 'error');
+        }
         const previsaoLocal = document.getElementById('os-previsao-entrega').value;
         const previsao = Date.parse(previsaoLocal);
         if (previsaoLocal && !Number.isFinite(previsao)) {
