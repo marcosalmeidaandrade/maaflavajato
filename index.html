@@ -290,7 +290,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
-      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // =========================================================================
@@ -429,6 +429,9 @@
     const fmtBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const onlyDigits = (s) => String(s || '').replace(/\D/g, '');
     const normPlaca = (p) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
     const fmtDate = (iso) => {
       if (!iso) return '-';
       const d = new Date(iso);
@@ -812,6 +815,7 @@
           { id: 'patio', label: 'Pátio', icon: 'fa-car-side' },
           { id: 'agenda', label: 'Agenda', icon: 'fa-calendar-days' },
           { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
+          { id: 'orcamentos', label: 'Orçamentos', icon: 'fa-file-invoice-dollar' },
           { id: 'financeiro', label: 'Caixa', icon: 'fa-wallet' },
           { id: 'config', label: 'Ajustes', icon: 'fa-gear' }
         ];
@@ -876,6 +880,12 @@
           subEl.textContent = `${state.clientes.length} clientes • ${state.veiculos.length} veículos`;
           main.innerHTML = renderClientes();
           break;
+        case 'orcamentos':
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Orçamentos';
+          subEl.textContent = 'Propostas de serviços e conversão em OS';
+          main.innerHTML = renderOrcamentos();
+          break;
         case 'financeiro':
           titleEl.textContent = 'Financeiro & Fechamento';
           subEl.textContent = 'Fluxo de caixa, comissões e fechamento diário em PDF';
@@ -912,6 +922,68 @@
     // -------------------------------------------------------------------------
     // TELA 1: PÁTIO
     // -------------------------------------------------------------------------
+    const statusOrcamento = { aberto: 'Em aberto', aprovado: 'Aprovado', recusado: 'Recusado', convertido: 'Convertido em OS' };
+    const orcamentos = { items: [], loading: false, error: false, request: 0 };
+
+    async function carregarOrcamentos() {
+      if (state.session?.role !== 'admin' || state.currentTab !== 'orcamentos') return;
+      const sessao = state.session;
+      const empresaId = state.empresaAtual.empresaId;
+      const request = ++orcamentos.request;
+      const atual = () => request === orcamentos.request && state.session === sessao && state.empresaAtual.empresaId === empresaId && state.currentTab === 'orcamentos';
+      Object.assign(orcamentos, { items: [], loading: true, error: false });
+      renderCurrentTab();
+      try {
+        const snap = await getDocs(query(collection(db, 'orcamentos'), where('empresaId', '==', empresaId)));
+        if (!atual()) return;
+        orcamentos.items = snap.docs.map(item => ({ ...item.data(), id: item.id }))
+          .sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm)));
+      } catch (error) {
+        if (!atual()) return;
+        orcamentos.error = true;
+        console.error(error);
+      }
+      if (atual()) {
+        orcamentos.loading = false;
+        renderCurrentTab();
+      }
+    }
+
+    function renderOrcamentos() {
+      const action = 'rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700';
+      return `
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="app.openOrcamentoModal()" class="rounded-xl bg-[#0066FF] px-4 py-2.5 text-sm font-bold text-white">Novo orçamento</button>
+          <button type="button" onclick="app.reloadOrcamentos()" class="${action}">Atualizar</button>
+        </div>
+        ${orcamentos.loading ? '<p role="status">Carregando orçamentos…</p>' : ''}
+        ${orcamentos.error ? '<p role="alert">Erro ao carregar orçamentos. Verifique a conexão e tente atualizar.</p>' : ''}
+        ${!orcamentos.loading && !orcamentos.error && !orcamentos.items.length ? '<p class="text-sm text-slate-500">Nenhum orçamento cadastrado.</p>' : ''}
+        <div class="grid gap-3 lg:grid-cols-2">
+          ${orcamentos.items.map(o => `
+            <article class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold">${escapeHtml(o.placa)} · ${escapeHtml(o.modelo)}</h3>
+                  <p class="text-sm text-slate-500 dark:text-slate-400">${escapeHtml(o.clienteNome)} · Validade ${escapeHtml(fmtDateOnlyBR(o.validade))}</p>
+                </div>
+                <span class="rounded-lg bg-blue-100 px-2 py-1 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200">${statusOrcamento[o.status] || ''}</span>
+              </div>
+              <ul class="space-y-1 text-sm">${o.itens.map(item => `<li class="flex justify-between gap-3"><span>${escapeHtml(item.nome)}</span><span>${fmtBRL(item.preco)}</span></li>`).join('')}</ul>
+              <p class="border-t border-slate-200 pt-2 font-bold dark:border-slate-800">Total ${fmtBRL(o.valorTotal)}</p>
+              ${o.status === 'convertido' ? `<p class="text-sm">OS #${escapeHtml(o.numeroOs)}</p>` : ''}
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="${action}" data-id="${escapeHtml(o.id)}" onclick="app.enviarOrcamento(this.dataset.id)">WhatsApp</button>
+                ${o.status === 'aberto' ? `
+                  <button type="button" class="${action}" data-id="${escapeHtml(o.id)}" onclick="app.responderOrcamento(this, 'aprovado')">Aprovar</button>
+                  <button type="button" class="${action}" data-id="${escapeHtml(o.id)}" onclick="app.responderOrcamento(this, 'recusado')">Recusar</button>` : ''}
+                ${o.status === 'aprovado' ? `<button type="button" class="rounded-lg bg-[#0066FF] px-3 py-2 text-xs font-bold text-white" data-id="${escapeHtml(o.id)}" onclick="app.converterOrcamento(this.dataset.id)">Gerar OS</button>` : ''}
+              </div>
+            </article>
+          `).join('')}
+        </div>`;
+    }
+
     function mountPatio(main) {
       const previousSearch = main.querySelector('#patio-search');
       const query = previousSearch?.value || '';
@@ -1785,7 +1857,7 @@
       state.tempFinishPhotos = [];
     }
 
-    function openNovaOsModal(preVeiculoId = '') {
+    function openNovaOsModal(preVeiculoId = '', orcamento = null) {
       pendingPlacaMatch = null;
       state.tempPhotos = [];
       const preV = preVeiculoId ? state.veiculos.find(v => v.id === preVeiculoId) : null;
@@ -1798,7 +1870,7 @@
             <div class="flex gap-2">
               <input id="os-placa" type="text" autocomplete="off" aria-describedby="os-placa-hint" value="${preV?.placa || ''}" oninput="app.verificarPlacaAoDigitar(this.value)" placeholder="Ex.: ABC1D23" required
                 class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-3 font-mono text-base font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#0066FF] dark:border-slate-700 dark:bg-slate-950 sm:px-4 sm:text-lg" />
-              <button type="button" onclick="app.verificarPlacaBtn()" class="px-4 py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shrink-0">
+              <button id="os-buscar-placa" type="button" onclick="app.verificarPlacaBtn()" class="px-4 py-3 rounded-xl bg-[#0066FF] hover:bg-[#0055D4] text-white text-xs font-bold shrink-0">
                 <i class="fa-solid fa-magnifying-glass mr-1"></i>Buscar
               </button>
             </div>
@@ -1904,6 +1976,15 @@
       `);
 
       app.atualizarPrecosOs();
+      if (orcamento) {
+        const placaInput = document.getElementById('os-placa');
+        placaInput.form.dataset.orcamentoId = orcamento.id;
+        placaInput.readOnly = true;
+        document.getElementById('os-buscar-placa').hidden = true;
+        app.verificarPlacaBtn(preV.id);
+        app.confirmarClientePlaca();
+        return;
+      }
       if (preV) app.verificarPlacaBtn();
     }
 
@@ -2898,13 +2979,144 @@
       },
 
       switchTab(tab) {
+        if (!getNavItems().some(item => item.id === tab)) return;
         state.currentTab = tab;
+        if (tab === 'orcamentos') {
+          carregarOrcamentos();
+          return;
+        }
         renderCurrentTab();
       },
 
       setPatioFilter(f) {
         state.patioFilter = f;
         renderCurrentTab();
+      },
+
+      reloadOrcamentos: carregarOrcamentos,
+
+      openOrcamentoModal() {
+        if (state.session?.role !== 'admin') return;
+        const clientes = new Map(state.clientes.map(c => [c.id, c]));
+        const veiculos = state.veiculos.filter(v => clientes.has(v.clienteId));
+        if (!veiculos.length || !state.servicos.length) {
+          return toast('Cadastre um cliente com veículo e serviços antes de criar um orçamento.', 'error');
+        }
+        openModal('Novo orçamento', `
+          <form class="space-y-4" onsubmit="app.salvarOrcamento(event)">
+            <label class="block text-sm font-bold">Cliente e veículo
+              <select name="veiculo" required onchange="app.atualizarItensOrcamento(this.form)" class="mt-1 block w-full rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800">
+                <option value="">Selecione o veículo</option>
+                ${veiculos.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(clientes.get(v.clienteId).nome)} · ${escapeHtml(v.placa)} · ${escapeHtml(v.modelo)}</option>`).join('')}
+              </select>
+            </label>
+            <label class="block text-sm font-bold">Validade
+              <input type="date" name="validade" min="${getLocalDateISO()}" required class="mt-1 block w-full rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800" />
+            </label>
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-bold">Serviços</legend>
+              <div data-orcamento-itens class="max-h-56 space-y-1 overflow-y-auto">
+                <p class="text-sm text-slate-500">Selecione um veículo para ver os preços por porte.</p>
+              </div>
+            </fieldset>
+            <p class="text-sm font-bold">Total <output data-orcamento-total>${fmtBRL(0)}</output></p>
+            <button type="submit" class="w-full rounded-xl bg-[#0066FF] p-3 text-sm font-bold text-white">Salvar orçamento</button>
+          </form>`);
+      },
+
+      atualizarItensOrcamento(form) {
+        const veiculo = state.veiculos.find(v => v.id === form.elements.veiculo.value);
+        const container = form.querySelector('[data-orcamento-itens]');
+        container.innerHTML = veiculo ? state.servicos.map(s => {
+          const preco = s.precos?.[veiculo.porte] ?? 0;
+          return `<label class="flex items-center justify-between gap-3 rounded-lg bg-slate-100 p-2 text-sm dark:bg-slate-800">
+            <span><input type="checkbox" name="servico" value="${escapeHtml(s.id)}" data-nome="${escapeHtml(s.nome)}" data-preco="${Number(preco)}" onchange="app.atualizarTotalOrcamento(this.form)" /> ${escapeHtml(s.nome)}</span><span>${fmtBRL(preco)}</span>
+          </label>`;
+        }).join('') : '<p class="text-sm text-slate-500">Selecione um veículo para ver os preços por porte.</p>';
+        this.atualizarTotalOrcamento(form);
+      },
+
+      atualizarTotalOrcamento(form) {
+        const total = [...form.querySelectorAll('input[name="servico"]:checked')].reduce((soma, item) => soma + Number(item.dataset.preco), 0);
+        form.querySelector('[data-orcamento-total]').textContent = fmtBRL(total);
+      },
+
+      async salvarOrcamento(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin') return;
+        const form = event.currentTarget;
+        const button = form.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        const veiculo = state.veiculos.find(v => v.id === form.elements.veiculo.value);
+        const cliente = state.clientes.find(c => c.id === veiculo?.clienteId);
+        const validade = form.elements.validade.value;
+        const itens = [...form.querySelectorAll('input[name="servico"]:checked')]
+          .map(item => ({ id: item.value, nome: item.dataset.nome, preco: Number(item.dataset.preco) }));
+        if (!veiculo || !cliente || !validade || validade < getLocalDateISO() || !itens.length || itens.some(item => !Number.isFinite(item.preco) || item.preco < 0)) {
+          return toast('Selecione cliente, veículo, validade e pelo menos um serviço com preço válido.', 'error');
+        }
+        button.disabled = true;
+        try {
+          await addDoc(collection(db, 'orcamentos'), {
+            empresaId: state.empresaAtual.empresaId, clienteId: cliente.id, veiculoId: veiculo.id,
+            clienteNome: cliente.nome, clienteWhatsapp: cliente.whatsapp || '',
+            placa: veiculo.placa, modelo: veiculo.modelo || '', validade, itens,
+            valorTotal: itens.reduce((soma, item) => soma + item.preco, 0),
+            status: 'aberto', criadoEm: new Date().toISOString()
+          });
+          if (form.isConnected) closeModal();
+          toast('Orçamento salvo.', 'success');
+          await carregarOrcamentos();
+        } catch (error) {
+          console.error(error);
+          toast('Erro ao salvar o orçamento.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      },
+
+      enviarOrcamento(id) {
+        if (state.session?.role !== 'admin') return;
+        const o = orcamentos.items.find(item => item.id === id && item.empresaId === state.empresaAtual.empresaId);
+        if (!o) return;
+        let phone = onlyDigits(o.clienteWhatsapp);
+        if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
+        if (phone.length < 12) return toast('O cliente precisa ter um WhatsApp válido no orçamento.', 'error');
+        const itens = o.itens.map(item => `• ${item.nome}: ${fmtBRL(item.preco)}`).join('\n');
+        const msg = `Olá, ${o.clienteNome}! Segue o orçamento da ${state.empresaAtual.nomeEmpresa} para ${o.modelo} (${o.placa}).\n\n${itens}\n\nTotal: ${fmtBRL(o.valorTotal)}\nVálido até ${fmtDateOnlyBR(o.validade)}.\n\nPodemos seguir com os serviços?`;
+        window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      },
+
+      async responderOrcamento(button, status) {
+        if (state.session?.role !== 'admin' || !['aprovado', 'recusado'].includes(status) || button.disabled) return;
+        const empresaId = state.empresaAtual.empresaId;
+        const ref = doc(db, 'orcamentos', button.dataset.id);
+        button.disabled = true;
+        try {
+          await runTransaction(db, async transaction => {
+            const o = (await transaction.get(ref)).data();
+            if (o?.empresaId !== empresaId || o.status !== 'aberto') throw new Error('Orçamento indisponível.');
+            transaction.update(ref, { status, respondidoEm: new Date().toISOString() });
+          });
+          toast(status === 'aprovado' ? 'Orçamento aprovado.' : 'Orçamento recusado.', 'success');
+        } catch (error) {
+          console.error(error);
+          toast('Não foi possível atualizar o orçamento.', 'error');
+        } finally {
+          button.disabled = false;
+          await carregarOrcamentos();
+        }
+      },
+
+      converterOrcamento(id) {
+        if (state.session?.role !== 'admin') return;
+        const o = orcamentos.items.find(item => item.id === id && item.status === 'aprovado' && item.empresaId === state.empresaAtual.empresaId);
+        if (!o) return;
+        const veiculo = state.veiculos.find(v => v.id === o.veiculoId && v.clienteId === o.clienteId);
+        if (!veiculo || !state.clientes.some(c => c.id === o.clienteId)) {
+          return toast('O cliente ou veículo vinculado ao orçamento não está disponível.', 'error');
+        }
+        openNovaOsModal(veiculo.id, o);
       },
 
       setSearchClientes(val) {
@@ -2959,13 +3171,13 @@
         suggestions.hidden = seen.size === 0;
       },
 
-      verificarPlacaBtn() {
+      verificarPlacaBtn(veiculoId = '') {
         const placa = normPlaca(document.getElementById('os-placa')?.value);
         if (placa.length < 6) return toast('Digite uma placa válida para buscar.', 'error');
         const suggestions = document.getElementById('os-placa-sugestoes');
         suggestions.replaceChildren();
         suggestions.hidden = true;
-        const v = state.veiculos.find(x => x.empresaId === state.empresaAtual.empresaId && normPlaca(x.placa) === placa);
+        const v = state.veiculos.find(x => x.empresaId === state.empresaAtual.empresaId && (veiculoId ? x.id === veiculoId : normPlaca(x.placa) === placa));
         const confirmBox = document.getElementById('os-confirm-box');
         const restForm = document.getElementById('os-rest-form');
         const hint = document.getElementById('os-placa-hint');
@@ -3024,6 +3236,16 @@
         const porte = document.getElementById('os-porte')?.value || 'M';
         const container = document.getElementById('os-servicos-list');
         if (!container) return;
+        const orcamento = orcamentos.items.find(item => item.id === container.closest('form').dataset.orcamentoId);
+        if (orcamento) {
+          container.innerHTML = orcamento.itens.map(item => `
+            <div class="flex justify-between gap-2 rounded-xl bg-slate-100 p-2 text-xs dark:bg-slate-800">
+              <span>${escapeHtml(item.nome)}</span><strong>${fmtBRL(item.preco)}</strong>
+            </div>
+          `).join('');
+          document.getElementById('os-total-display').textContent = fmtBRL(orcamento.valorTotal);
+          return;
+        }
         const checkedIds = Array.from(container.querySelectorAll('input:checked')).map(i => i.value);
         container.innerHTML = state.servicos.map(s => {
           const preco = Number(s.precos?.[porte] || 0);
@@ -3080,6 +3302,10 @@
 
       async saveNovaOs(e) {
         e.preventDefault();
+        const form = e.currentTarget;
+        const submit = form.querySelector('button[type="submit"]');
+        if (submit.disabled) return;
+        const orcamentoId = form.dataset.orcamentoId;
         if (document.getElementById('os-rest-form').classList.contains('hidden')) {
           return toast('Busque a placa e confirme o cliente vinculado, se houver.', 'error');
         }
@@ -3090,7 +3316,7 @@
         }
         const eid = state.empresaAtual.empresaId;
         const checks = Array.from(document.querySelectorAll('#os-servicos-list input:checked'));
-        if (checks.length === 0) return toast('Selecione pelo menos 1 serviço.', 'error');
+        if (!orcamentoId && checks.length === 0) return toast('Selecione pelo menos 1 serviço.', 'error');
 
         const placa = normPlaca(document.getElementById('os-placa').value);
         const modelo = document.getElementById('os-modelo').value.trim();
@@ -3101,6 +3327,10 @@
         let clienteId = document.getElementById('os-cliente-id').value;
         let veiculoId = document.getElementById('os-veiculo-id').value;
 
+        if (orcamentoId && (state.session?.role !== 'admin' || !clienteId || !veiculoId)) {
+          return toast('O cliente ou veículo do orçamento não está disponível.', 'error');
+        }
+        submit.disabled = true;
         try {
           if (!clienteId) {
             const existingCli = state.clientes.find(c => c.empresaId === eid && onlyDigits(c.whatsapp) === onlyDigits(clienteWhatsapp));
@@ -3132,19 +3362,14 @@
           }
 
           const itens = checks.map(c => ({ id: c.value, nome: c.dataset.nome, preco: Number(c.dataset.preco) }));
-          const valorTotal = itens.reduce((s, i) => s + i.preco, 0);
 
           const lavId = document.getElementById('os-lavador').value;
           const lav = state.usuarios.find(u => u.id === lavId);
           const comissaoPercent = lav ? Number(lav.comissao || 0) : 0;
-          const valorComissao = (valorTotal * comissaoPercent) / 100;
 
           const checklist = Array.from(document.querySelectorAll('.os-chk:checked')).map(c => c.value);
-          const numeroOs = Number(state.empresaAtual.proximoNumeroOs || 1001);
-
-          await addDoc(collection(db, 'ordens_servico'), {
+          const os = {
             empresaId: eid,
-            numeroOs,
             clienteId,
             clienteNome,
             clienteWhatsapp,
@@ -3153,13 +3378,10 @@
             modelo,
             cor,
             porte,
-            itens,
-            valorTotal,
             status: 'aguardando',
             lavadorId: lav?.id || '',
             lavadorNome: lav?.nome || '',
             comissaoPercent,
-            valorComissao,
             checklist,
             obsVistoria: document.getElementById('os-obs').value.trim(),
             fotosEntrada: [...state.tempPhotos],
@@ -3170,14 +3392,42 @@
             dataInicioLimpeza: '',
             dataFimLimpeza: '',
             duracaoLimpeza: ''
+          };
+          const empresaRef = doc(db, 'empresas', eid);
+          const ordemRef = doc(collection(db, 'ordens_servico'));
+          const orcamentoRef = orcamentoId ? doc(db, 'orcamentos', orcamentoId) : null;
+          const numeroOs = await runTransaction(db, async transaction => {
+            const empresa = (await transaction.get(empresaRef)).data();
+            let itensOs = itens;
+            if (orcamentoRef) {
+              const o = (await transaction.get(orcamentoRef)).data();
+              if (o?.empresaId !== eid || o.status !== 'aprovado' || o.veiculoId !== veiculoId || o.clienteId !== clienteId) {
+                throw new Error('O orçamento não está disponível para conversão.');
+              }
+              itensOs = o.itens;
+            }
+            const numero = Number(empresa?.proximoNumeroOs || 1001);
+            const valorTotal = itensOs.reduce((soma, item) => soma + item.preco, 0);
+            transaction.set(ordemRef, {
+              ...os, numeroOs: numero, itens: itensOs, valorTotal,
+              valorComissao: (valorTotal * comissaoPercent) / 100,
+              ...(orcamentoId ? { orcamentoId } : {})
+            });
+            transaction.update(empresaRef, { proximoNumeroOs: numero + 1 });
+            if (orcamentoRef) transaction.update(orcamentoRef, {
+              status: 'convertido', ordemId: ordemRef.id, numeroOs: numero, convertidoEm: os.dataEntrada
+            });
+            return numero;
           });
-
-          await updateDoc(doc(db, 'empresas', eid), { proximoNumeroOs: numeroOs + 1 });
-          closeModal();
+          if (form.isConnected) closeModal();
           toast(`OS #${numeroOs} aberta em ${state.empresaAtual.nomeEmpresa}!`, 'success');
+          if (orcamentoId) await carregarOrcamentos();
         } catch (err) {
           console.error(err);
           toast('Erro ao abrir OS.', 'error');
+          if (orcamentoId) await carregarOrcamentos();
+        } finally {
+          submit.disabled = false;
         }
       },
 
