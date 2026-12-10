@@ -393,7 +393,7 @@
       dashboardPeriod: 7,
       searchClientes: '',
       caixaPeriodo: { modo: 'hoje' },
-      gestaoFinanceiraMes: getLocalDateISO().slice(0, 7),
+      financeiroPeriodo: { modo: 'mes' },
       comissoesMes: getLocalDateISO().slice(0, 7),
       comissionadoId: '',
       selectedEmpresaId: DEFAULT_EMPRESA_ID,
@@ -2101,12 +2101,31 @@
       return [...avulsos, ...convenios];
     }
 
+    function periodoFinanceiro(hoje = new Date()) {
+      const selecao = state.financeiroPeriodo;
+      if (selecao.modo === 'global') return null;
+      if (selecao.modo === 'personalizado') return selecao;
+      if (selecao.modo === '30dias') return ultimos30Dias(hoje);
+      if (selecao.mes) {
+        const [ano, mes] = selecao.mes.split('-').map(Number);
+        return limitesMes(new Date(ano, mes - 1, 1));
+      }
+      return limitesMes(hoje);
+    }
+
+    function dataNoPeriodo(dia, periodo) {
+      return !periodo || Boolean(dia && dia >= periodo.inicio && dia <= periodo.fim);
+    }
+
     function renderGestaoFinanceira() {
-      const mes = state.gestaoFinanceiraMes;
+      const periodo = periodoFinanceiro();
+      const selecao = state.financeiroPeriodo;
+      const mes = selecao.mes || getLocalDateISO().slice(0, 7);
       const titulos = titulosFinanceiros();
-      const previsto = titulos.filter(item => item.vencimento?.startsWith(mes));
-      const realizado = state.financeiro.filter(item => ['entrada', 'saida'].includes(item.tipo) && item.data
-        && (item.dataBaixa || getLocalDateISO(new Date(item.data))).startsWith(mes));
+      const previsto = titulos.filter(item => dataNoPeriodo(item.vencimento, periodo));
+      const realizado = movimentosCaixa(periodo);
+      const visiveis = titulos.filter(item => dataNoPeriodo(item.vencimento, periodo)
+        || (item.status === 'paga' && dataNoPeriodo(item.dataBaixa, periodo)));
       const total = (items, tipo) => items.filter(item => item.tipo === tipo).reduce((soma, item) => soma + cents(item.valor), 0) / 100;
       const receber = total(previsto, 'conta_receber');
       const pagar = total(previsto, 'conta_pagar');
@@ -2116,13 +2135,23 @@
       const comissoes = new Map();
       for (const os of state.ordens) {
         const data = os.recebidoEm || os.dataConclusao || os.dataEntrada;
-        if (!os.pago || !os.lavadorId || !data || !getLocalDateISO(new Date(data)).startsWith(mes)) continue;
+        if (!os.pago || !os.lavadorId || !dataNoPeriodo(data ? getLocalDateISO(new Date(data)) : '', periodo)) continue;
         const grupo = comissoes.get(os.lavadorId) || { nome: os.lavadorNome, total: 0 };
         grupo.total += cents(os.valorComissao || 0);
         comissoes.set(os.lavadorId, grupo);
       }
       return `<div class="flex flex-wrap items-end justify-between gap-3">
-        <label class="text-sm font-bold">Competência<input type="month" class="${commerceInput}" value="${escapeHtml(mes)}" onchange="app.setGestaoFinanceiraMes(this.value)" /></label>
+        <div class="space-y-2">
+          <label class="text-sm font-bold">Competência<input type="month" class="${commerceInput}" value="${escapeHtml(mes)}" onchange="app.setGestaoFinanceiraMes(this.value)" /></label>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Selecionar período do financeiro">
+            ${[['mes', 'Mês atual'], ['30dias', 'Últimos 30 dias'], ['personalizado', 'Intervalo personalizado'], ['global', 'Global']].map(([modo, texto]) => {
+              const ativo = selecao.modo === modo && (modo !== 'mes' || mes === getLocalDateISO().slice(0, 7));
+              return `<button type="button" aria-pressed="${ativo}" data-modo="${modo}" onclick="app.setPeriodoFinanceiro(this.dataset.modo)"
+                class="min-h-9 rounded-lg px-2.5 text-xs font-bold ${ativo ? 'bg-[#0066FF] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'}">${texto}</button>`;
+            }).join('')}
+          </div>
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" role="status">${periodo ? rotuloPeriodoCaixa(periodo) : 'Todo o histórico da empresa'}</p>
+        </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="${commerceAction}" onclick="app.openPlanoContas()">Plano de contas</button>
           <button type="button" class="${commerceAction}" onclick="app.openTituloFinanceiro('conta_pagar')">Nova conta a pagar</button>
@@ -2138,13 +2167,12 @@
         </div>
       </section>
       ${[['conta_pagar', 'Contas a pagar'], ['conta_receber', 'Contas a receber']].map(([tipo, titulo]) => {
-        const abertas = titulos.filter(item => item.tipo === tipo && item.status === 'aberta');
-        const lista = titulos.filter(item => item.tipo === tipo && (item.status === 'aberta' || item.vencimento?.startsWith(mes) || item.dataBaixa?.startsWith(mes)))
+        const abertas = previsto.filter(item => item.tipo === tipo && item.status === 'aberta');
+        const lista = visiveis.filter(item => item.tipo === tipo)
           .sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)));
         return `<section class="${panel}">
           <div class="flex flex-wrap justify-between gap-2"><h2 class="font-extrabold">${titulo}</h2>
             <p class="text-sm font-bold">${fmtBRL(total(abertas, tipo))} em aberto</p></div>
-          <p class="text-xs text-slate-500 dark:text-slate-400">Exibe títulos em aberto de todos os meses e baixados da competência.</p>
           ${lista.map(item => `<article class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
             <div><p class="font-bold">${escapeHtml(item.descricao)} · ${fmtBRL(item.valor)}</p>
               <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(rotuloPlano(item.planoContaId))} · Vencimento ${escapeHtml(fmtDateOnlyBR(item.vencimento))}</p>
@@ -2155,23 +2183,38 @@
           </article>`).join('') || '<p class="text-sm text-slate-500">Nenhum título para exibir.</p>'}
         </section>`;
       }).join('')}
-      <details class="${panel}"><summary class="cursor-pointer font-bold">Comissões da equipe na competência</summary>
+      <details class="${panel}"><summary class="cursor-pointer font-bold">Movimentações realizadas (${realizado.length})</summary>
+        ${realizado.map(item => {
+          const dia = dataMovimentoCaixa(item);
+          return `<div class="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-sm dark:border-slate-800">
+            <div><p class="font-bold">${escapeHtml(item.descricao)}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(dia ? fmtDateOnlyBR(dia) : 'Sem data')}${item.formaPagamento ? ' · ' + escapeHtml(item.formaPagamento) : ''}</p>
+            </div><strong class="${item.tipo === 'entrada' ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}">${item.tipo === 'entrada' ? '+' : '−'} ${fmtBRL(item.valor)}</strong>
+          </div>`;
+        }).join('') || '<p class="text-sm text-slate-500">Nenhuma movimentação realizada no período.</p>'}
+      </details>
+      <details class="${panel}"><summary class="cursor-pointer font-bold">Comissões da equipe no período</summary>
         ${[...comissoes.values()].map(c => `<p class="flex justify-between gap-2 text-sm"><span>${escapeHtml(c.nome)}</span><strong>${fmtBRL(c.total / 100)}</strong></p>`).join('') || '<p class="text-sm text-slate-500">Nenhuma comissão no período.</p>'}
       </details>`;
     }
 
-    function periodoCaixa(hoje = new Date()) {
-      const dia = getLocalDateISO(hoje);
+    function limitesMes(hoje) {
       const ano = hoje.getFullYear();
       const mes = hoje.getMonth();
+      return { inicio: getLocalDateISO(new Date(ano, mes, 1)), fim: getLocalDateISO(new Date(ano, mes + 1, 0)) };
+    }
+
+    function ultimos30Dias(hoje) {
+      const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 29);
+      return { inicio: getLocalDateISO(inicio), fim: getLocalDateISO(hoje) };
+    }
+
+    function periodoCaixa(hoje = new Date()) {
+      const dia = getLocalDateISO(hoje);
       const selecao = state.caixaPeriodo;
       if (selecao.modo === 'personalizado') return selecao;
-      if (selecao.modo === 'mes') return {
-        inicio: getLocalDateISO(new Date(ano, mes, 1)), fim: getLocalDateISO(new Date(ano, mes + 1, 0))
-      };
-      if (selecao.modo === '30dias') return {
-        inicio: getLocalDateISO(new Date(ano, mes, hoje.getDate() - 29)), fim: dia
-      };
+      if (selecao.modo === 'mes') return limitesMes(hoje);
+      if (selecao.modo === '30dias') return ultimos30Dias(hoje);
       return { inicio: dia, fim: dia };
     }
 
@@ -2179,11 +2222,10 @@
       return movimento.dataBaixa || (movimento.data ? getLocalDateISO(new Date(movimento.data)) : '');
     }
 
-    function movimentosCaixa({ inicio, fim }) {
+    function movimentosCaixa(periodo) {
       return state.financeiro.filter(f => {
         if (!['entrada', 'saida'].includes(f.tipo)) return false;
-        const dia = dataMovimentoCaixa(f);
-        return dia >= inicio && dia <= fim;
+        return dataNoPeriodo(dataMovimentoCaixa(f), periodo);
       });
     }
 
@@ -4001,7 +4043,35 @@
 
       setGestaoFinanceiraMes(value) {
         if (state.session?.role !== 'admin' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) return;
-        state.gestaoFinanceiraMes = value;
+        state.financeiroPeriodo = { modo: 'mes', mes: value };
+        renderCurrentTab();
+      },
+
+      setPeriodoFinanceiro(modo) {
+        if (state.session?.role !== 'admin' || state.currentTab !== 'financeiro') return;
+        if (modo === 'personalizado') {
+          const { inicio, fim } = periodoFinanceiro() || limitesMes(new Date());
+          openModal('Intervalo do Financeiro', `<form class="space-y-3" onsubmit="app.aplicarPeriodoFinanceiro(event)">
+            <label class="block text-sm font-bold">Data inicial<input type="date" name="inicio" value="${escapeHtml(inicio)}" class="${commerceInput}" required /></label>
+            <label class="block text-sm font-bold">Data final<input type="date" name="fim" value="${escapeHtml(fim)}" class="${commerceInput}" required /></label>
+            <button type="submit" class="${commerceAction} w-full">Aplicar filtro</button>
+          </form>`);
+          return;
+        }
+        if (!['mes', '30dias', 'global'].includes(modo)) return;
+        state.financeiroPeriodo = { modo };
+        renderCurrentTab();
+      },
+
+      aplicarPeriodoFinanceiro(event) {
+        event.preventDefault();
+        if (state.session?.role !== 'admin' || state.currentTab !== 'financeiro') return;
+        const { inicio, fim } = event.currentTarget.elements;
+        if (!dataCivilISO(inicio.value) || !dataCivilISO(fim.value) || inicio.value > fim.value) {
+          return toast('Informe um período válido. A data final deve ser igual ou posterior à inicial.', 'error');
+        }
+        state.financeiroPeriodo = { modo: 'personalizado', inicio: inicio.value, fim: fim.value };
+        closeModal();
         renderCurrentTab();
       },
 
