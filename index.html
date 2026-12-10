@@ -78,7 +78,7 @@
     </div>
     <div class="text-center">
       <h1 class="text-xl font-extrabold tracking-tight">MAAF <span class="text-[#00E5FF]">LAVA JATO</span></h1>
-      <p id="loading-status" class="text-xs text-slate-400 mt-1">Carregando demonstração...</p>
+      <p id="loading-status" class="text-xs text-slate-400 mt-1">Conectando ao Firebase...</p>
     </div>
   </div>
 
@@ -95,7 +95,7 @@
         <p class="text-xs text-[#00E5FF] font-semibold mt-1 tracking-wide">Estética Automotiva & Gestão de Pátio</p>
       </div>
 
-      <div class="p-6"><div class="demo-banner rounded-xl mb-4">DEMO LOCAL · Admin: 1234 · Lucas: 2222 · Cliente: 1111</div>
+      <div class="p-6"><div class="demo-banner rounded-xl mb-4">BASE REAL · Acesso legado · ambiente restrito</div>
         <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
           <button id="tab-login-equipe" onclick="app.setLoginMode('equipe')" class="py-2.5 text-sm font-semibold rounded-lg bg-white dark:bg-[#0066FF] text-[#0066FF] dark:text-white shadow-sm transition">
             <i class="fa-solid fa-user-shield mr-1.5"></i>Equipe
@@ -145,7 +145,7 @@
         <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
           <span class="flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            Demonstração local
+            Firebase • base real
           </span>
           <span>MAAF Sistemas</span>
         </div>
@@ -239,26 +239,31 @@
   <div id="print-area"></div>
 
   <!-- SCRIPT PRINCIPAL + FIREBASE -->
-  <script>
-    const db = {};
-    let company = localStorage.getItem('maaf_demo_company') || 'studio';
-    const companies = {studio:'MAAF Studio Premium',express:'MAAF Express'};
-    const key = () => 'maaf_premium_demo_v2_'+company;
-    const uid = () => Math.random().toString(36).slice(2)+Date.now().toString(36);
-    const collection = (_,name) => ({name});
-    const doc = (_,name,id) => ({name,id});
-    let store; let listeners=[];
-    const snap = (r) => r.id ? {exists:()=>!!store[r.name]?.[r.id],data:()=>store[r.name]?.[r.id]} : {empty:!Object.keys(store[r.name]||{}).length,docs:Object.entries(store[r.name]||{}).map(([id,v])=>({id,data:()=>v}))};
-    const getDoc = async r => snap(r);
-    function persist(){try{localStorage.setItem(key(),JSON.stringify(store));}catch(e){toast('Limite de armazenamento local atingido.','error');throw e;}}
-    function notify(name){for(const [r,fn] of listeners)if(r.name===name)fn(snap(r));}
-    const setDoc=async(r,v)=>{(store[r.name]??={})[r.id]=v;persist();notify(r.name);};
-    const addDoc=async(r,v)=>{const id=uid();await setDoc({...r,id},v);return {id};};
-    const updateDoc=async(r,v)=>setDoc(r,{...store[r.name]?.[r.id],...v});
-    const deleteDoc=async r=>{delete store[r.name][r.id];persist();notify(r.name);};
-    const onSnapshot=(r,fn)=>{listeners.push([r,fn]);fn(snap(r));};
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, runTransaction, getDocs
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    // =========================================================================
+    // CONFIGURAÇÕES OFICIAIS (FIREBASE + CLOUDINARY)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDZ2-BGLFWV_tckN9JPLb8ET4pwYggi4WI",
+      authDomain: "maaflavajato.firebaseapp.com",
+      projectId: "maaflavajato",
+      storageBucket: "maaflavajato.firebasestorage.app",
+      messagingSenderId: "991550876979",
+      appId: "1:991550876979:web:44a99f80e133f7f7f8e246"
+    };
 
+    const CLOUDINARY_CLOUD_NAME = "ortti51a";
+    const CLOUDINARY_UPLOAD_PRESET = "maaflavajato";
+
+    const fbApp = initializeApp(firebaseConfig);
+    const db = getFirestore(fbApp);
+
+    const store = {estoque:{},resgates:{}};
     // =========================================================================
     // UTILITÁRIOS DE DATA E TEMPO
     // =========================================================================
@@ -310,7 +315,7 @@
         nomeEmpresa: 'MAAF Lava Jato',
         whatsappEmpresa: '',
         endereco: '',
-        adminPin: '1234',
+        adminPin: null,
         proximoNumeroOs: 1001
       },
       usuarios: [],
@@ -375,7 +380,18 @@
       setTimeout(() => el.remove(), 3800);
     }
 
-    async function uploadCloudinary(file) { return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const scale=Math.min(1,900/Math.max(img.width,img.height));c.width=img.width*scale;c.height=img.height*scale;c.getContext('2d').drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.65));};img.onerror=reject;img.src=reader.result;};reader.onerror=reject;reader.readAsDataURL(file);}); }
+    async function uploadCloudinary(file) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`, {
+        method: 'POST',
+        body: fd
+      });
+      if (!res.ok) throw new Error('Falha no upload para o Cloudinary');
+      const data = await res.json();
+      return data.secure_url;
+    }
 
     // Carrega imagem com fetch+Blob (evita erro de cache CORS) e retorna dimensões reais p/ evitar distorção
     async function loadImageData(url, maxDim = 1400) {
@@ -460,8 +476,9 @@
       try {
         const cfgRef = doc(db, 'config', 'geral');
         const cfgSnap = await getDoc(cfgRef);
+        state.config = {...state.config,...cfgSnap.data()};
         if (!cfgSnap.exists()) {
-          await setDoc(cfgRef, state.config);
+          throw new Error('Configuração original não encontrada; nenhuma inicialização automática realizada.');
         }
 
         onSnapshot(cfgRef, (snap) => {
@@ -490,17 +507,6 @@
         });
 
         onSnapshot(collection(db, 'servicos'), async (snap) => {
-          if (snap.empty) {
-            const iniciais = [
-              { nome: 'Lavagem Simples', categoria: 'Lavagem', precos: { P: 45, M: 55, G: 70, GG: 90 }, ativo: true },
-              { nome: 'Lavagem Completa c/ Cera', categoria: 'Lavagem', precos: { P: 70, M: 85, G: 100, GG: 130 }, ativo: true },
-              { nome: 'Higienização Interna', categoria: 'Estética', precos: { P: 180, M: 220, G: 260, GG: 320 }, ativo: true },
-              { nome: 'Polimento Técnico', categoria: 'Estética', precos: { P: 350, M: 420, G: 500, GG: 600 }, ativo: true },
-              { nome: 'Vitrificação de Pintura', categoria: 'Estética', precos: { P: 700, M: 850, G: 1000, GG: 1200 }, ativo: true }
-            ];
-            for (const s of iniciais) await addDoc(collection(db, 'servicos'), s);
-            return;
-          }
           state.servicos = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.nome || '').localeCompare(b.nome || ''));
           if (state.session) renderCurrentTab();
         });
@@ -523,17 +529,15 @@
         if (localStorage.getItem('maaf_auto_theme') === 'light') {
           document.documentElement.classList.remove('dark');
         }
-        const saved = localStorage.getItem('maaf_auto_session');
-        if (saved) {
-          state.session = JSON.parse(saved);
-          enterApp();
-        } else {
-          showLogin();
+        for (const name of ['estoque','resgates']) {
+          onSnapshot(collection(db,name), snap => {store[name]=Object.fromEntries(snap.docs.map(d=>[d.id,d.data()])); if(state.session) renderCurrentTab();}, err=>{console.error(err);toast('Sem acesso ao módulo '+name,'error');});
         }
+        localStorage.removeItem('maaf_auto_session');
+        showLogin();
         document.getElementById('loading-screen').classList.add('hidden');
       } catch (err) {
         console.error(err);
-        document.getElementById('loading-status').innerHTML = `<span class="text-rose-400">Erro ao carregar dados locais.</span>`;
+        document.getElementById('loading-status').innerHTML = `<span class="text-rose-400">Erro ao conectar ao Firebase. Verifique permissões e conexão.</span>`;
       }
     }
 
@@ -2266,9 +2270,9 @@
         const uid = document.getElementById('login-usuario-select').value;
         const pin = onlyDigits(document.getElementById('login-equipe-pin').value);
         if (uid === 'ADMIN') {
-          if (pin === String(state.config.adminPin || '1533')) {
+          if (pin === String(state.config.adminPin || '')) {
             state.session = { role: 'admin', id: 'ADMIN', nome: 'Administrador' };
-            localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
+            
             enterApp();
             toast('Bem-vindo, Administrador!', 'success');
           } else {
@@ -2279,7 +2283,7 @@
         const lav = state.usuarios.find(u => u.id === uid && u.ativo !== false);
         if (lav && String(lav.pin) === pin) {
           state.session = { role: 'lavador', id: lav.id, nome: lav.nome, comissao: Number(lav.comissao || 0) };
-          localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
+          
           enterApp();
           toast(`Bem-vindo, ${lav.nome}!`, 'success');
         } else {
@@ -2321,7 +2325,7 @@
         const c = state.clientes.find(x => x.id === clienteId);
         if (!c) return;
         state.session = { role: 'cliente', id: c.id, nome: c.nome };
-        localStorage.setItem('maaf_auto_session', JSON.stringify(state.session));
+        
         enterApp();
         toast(`Olá, ${c.nome}!`, 'success');
       },
@@ -2472,7 +2476,7 @@
           document.getElementById(prevMap[mode]).innerHTML = arr.map(u =>
             `<img src="${u}" onclick="app.openLightbox('${u}')" class="w-16 h-16 rounded-xl object-cover border ${border} shrink-0 cursor-pointer" />`
           ).join('');
-          toast('Fotos armazenadas localmente!', 'success');
+          toast('Fotos enviadas!', 'success');
         } catch (err) {
           toast('Erro no upload da foto.', 'error');
         } finally {
@@ -2531,10 +2535,7 @@
           const valorComissao = (valorTotal * comissaoPercent) / 100;
 
           const checklist = Array.from(document.querySelectorAll('.os-chk:checked')).map(c => c.value);
-          const numeroOs = Number(state.config.proximoNumeroOs || 1001);
-
-          await addDoc(collection(db, 'ordens_servico'), {
-            numeroOs,
+          const payload = {
             clienteId,
             clienteNome,
             clienteWhatsapp,
@@ -2559,9 +2560,8 @@
             dataInicioLimpeza: '',
             dataFimLimpeza: '',
             duracaoLimpeza: ''
-          });
-
-          await updateDoc(doc(db, 'config', 'geral'), { proximoNumeroOs: numeroOs + 1 });
+          };
+          const numeroOs = await runTransaction(db, async tx=>{const cfg=doc(db,'config','geral');const n=Number((await tx.get(cfg)).data()?.proximoNumeroOs);if(!Number.isSafeInteger(n)||n<1)throw Error('Sequência inválida');const r=doc(collection(db,'ordens_servico'));tx.set(r,{...payload,numeroOs:n});tx.update(cfg,{proximoNumeroOs:n+1});return n;});
           closeModal();
           toast(`OS #${numeroOs} aberta! Clique em "Iniciar Limpeza" quando começar.`, 'success');
         } catch (err) {
@@ -2693,7 +2693,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 4000);
 
         if (phone) {
-          alert('Simulação WhatsApp — nenhuma mensagem enviada:\n'+msg);
+          window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
           toast('PDF baixado! Basta anexá-lo na conversa aberta do WhatsApp.', 'success');
         } else {
           toast('PDF baixado! (Cliente sem WhatsApp cadastrado.)', 'info');
@@ -2720,14 +2720,16 @@
         const forma = document.getElementById('fin-os-forma').value;
         const now = new Date().toISOString();
 
-        await updateDoc(doc(db, 'ordens_servico', osId), {
+        if(state.session?.role!=='admin')return;
+        await runTransaction(db,async tx=>{const r=doc(db,'ordens_servico',osId);const current=(await tx.get(r)).data();if(!current||current.pago||current.status!=='pronto')throw Error('OS não disponível para recebimento');
+        tx.update(r, {
           status: 'entregue',
           pago: true,
           formaPagamento: forma,
           dataConclusao: now
         });
 
-        await addDoc(collection(db, 'financeiro'), {
+        tx.set(doc(collection(db,'financeiro')), {
           tipo: 'entrada',
           categoria: 'Ordem de Serviço',
           descricao: `OS #${os.numeroOs} - ${os.placa} (${os.clienteNome})`,
@@ -2736,12 +2738,14 @@
           osId,
           data: now
         });
+        });
 
         closeModal();
         toast(`OS #${os.numeroOs} finalizada e lançada no caixa!`, 'success');
       },
 
       async deleteOs(osId) {
+        return toast('Exclusão bloqueada nesta versão de validação.','error');
         if (!confirm('Deseja realmente excluir esta Ordem de Serviço?')) return;
         await deleteDoc(doc(db, 'ordens_servico', osId));
         closeModal();
@@ -2786,6 +2790,7 @@
       },
 
       async deleteCliente(id) {
+        return toast('Exclusão bloqueada nesta versão de validação.','error');
         if (!confirm('Excluir este cliente e seus veículos vinculados?')) return;
         const veics = state.veiculos.filter(v => v.clienteId === id);
         for (const v of veics) await deleteDoc(doc(db, 'veiculos', v.id));
@@ -2811,6 +2816,7 @@
       },
 
       async deleteVeiculo(id) {
+        return toast('Exclusão bloqueada nesta versão de validação.','error');
         if (!confirm('Remover este veículo do cliente?')) return;
         await deleteDoc(doc(db, 'veiculos', id));
         toast('Veículo removido.', 'info');
@@ -2869,7 +2875,7 @@
       async converterAgendamentoEmOs(agId) {
         const ag = state.agendamentos.find(a => a.id === agId);
         if (!ag) return;
-        await updateDoc(doc(db, 'agendamentos', agId), { status: 'convertido' });
+        toast('Após abrir a OS, confira o agendamento e encerre manualmente.','info');
         state.currentTab = 'patio';
         renderCurrentTab();
         openNovaOsModal(ag.veiculoId);
@@ -2934,6 +2940,7 @@
       },
 
       async deleteLavador(id) {
+        return toast('Exclusão bloqueada nesta versão de validação.','error');
         if (!confirm('Excluir este lavador?')) return;
         await deleteDoc(doc(db, 'usuarios', id));
         toast('Lavador excluído.', 'info');
@@ -2959,21 +2966,13 @@
       },
 
       async deleteServico(id) {
+        return toast('Exclusão bloqueada nesta versão de validação.','error');
         if (!confirm('Excluir este serviço do catálogo?')) return;
         await deleteDoc(doc(db, 'servicos', id));
         toast('Serviço excluído.', 'info');
       }
     };
 
-    function seed(){
-      const now=new Date().toISOString();const day=getLocalDateISO();
-      const clients={c1:{nome:'Carlos Demo',whatsapp:'(00) 90000-1111',pinCliente:'1111'},c2:{nome:'Mariana Demo',whatsapp:'(00) 90000-2222',pinCliente:'2222'},c3:{nome:'Rafael Demo',whatsapp:'(00) 90000-3333',pinCliente:'3333'}};
-      const vehicles={v1:{clienteId:'c1',placa:'DEM1A23',modelo:'Toyota Corolla',cor:'Branco',porte:'M'},v2:{clienteId:'c2',placa:'DEM2B34',modelo:'Jeep Compass',cor:'Preto',porte:'G'},v3:{clienteId:'c3',placa:'DEM3C45',modelo:'Honda Civic',cor:'Prata',porte:'M'}};
-      const orders={};const finance={};
-      for(let i=0;i<12;i++){const n=i%3+1,v=vehicles['v'+n],c=clients['c'+n],status=i<3?['aguardando','em_servico','pronto'][i]:'entregue',valor=85+n*20;orders['o'+i]={...v,veiculoId:'v'+n,clienteNome:c.nome,clienteWhatsapp:c.whatsapp,numeroOs:1001+i,itens:[{nome:'Lavagem premium',preco:valor}],valorTotal:valor,status,lavadorId:'u1',lavadorNome:'Lucas Demo',comissaoPercent:15,valorComissao:valor*.15,checklist:[],fotosEntrada:[],fotosFinal:[],dataEntrada:now,dataInicioLimpeza:i?now:'',dataFimLimpeza:i>1?now:'',dataConclusao:i>2?now:'',pago:i>2,formaPagamento:'PIX'};if(i>2)finance['f'+i]={tipo:'entrada',categoria:'Ordem de Serviço',descricao:'OS #'+(1001+i),valor,formaPagamento:'PIX',data:now,osId:'o'+i};}
-      finance.d1={tipo:'saida',categoria:'Insumos',descricao:'Compra de produtos',valor:180,data:now,formaPagamento:'PIX'};
-      return {config:{geral:{...state.config,nomeEmpresa:companies[company],proximoNumeroOs:1013}},usuarios:{u1:{nome:'Lucas Demo',pin:'2222',comissao:15,ativo:true}},clientes:clients,veiculos:vehicles,ordens_servico:orders,financeiro:finance,agendamentos:{a1:{...vehicles.v1,veiculoId:'v1',clienteNome:clients.c1.nome,clienteWhatsapp:clients.c1.whatsapp,servicoNome:'Lavagem premium',dataHora:day+'T16:00',status:'confirmado',origem:'admin'}},servicos:{s1:{nome:'Lavagem premium',categoria:'Lavagem',precos:{P:65,M:85,G:105,GG:135},ativo:true},s2:{nome:'Polimento técnico',categoria:'Estética',precos:{P:250,M:350,G:450,GG:550},ativo:true}},estoque:{p1:{nome:'Shampoo automotivo',q:12,min:5,un:'L'},p2:{nome:'Cera premium',q:3,min:5,un:'L'},p3:{nome:'Microfibra',q:24,min:10,un:'un'}},resgates:{}};
-    }
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const panel=(t,b)=>`<section class="premium-panel"><h2>${t}</h2>${b}</section>`;
     const metric=(t,v)=>`<div class="premium-metric"><small>${t}</small><strong>${v}</strong></div>`;
@@ -2983,10 +2982,15 @@
     function renderPremium(tab){if(tab==='dashboard'){const paid=state.ordens.filter(o=>o.pago);const total=paid.reduce((s,o)=>s+Number(o.valorTotal),0);return `<div class="hero"><small>MAAF SISTEMAS / PREMIUM</small><h1>Seu negócio em alta performance.</h1><p>${esc(state.config.nomeEmpresa)} · Central de gestão automotiva</p>${btn('Nova ordem de serviço','app.openNovaOsModal()')}</div><div class="metrics">${metric('Receita de serviços',fmtBRL(total))}${metric('OS pagas',paid.length)}${metric('Ticket médio',fmtBRL(paid.length?total/paid.length:0))}${metric('No pátio',state.ordens.filter(o=>o.status!=='entregue').length)}</div>${renderAdvanced()}${renderKanban()}`;}
     if(tab==='estoque')return panel('Produtos e insumos',btn('Novo produto','premium.product()')+Object.entries(store.estoque||{}).map(([id,p])=>`<div class="stock-row"><div><b>${esc(p.nome)}</b><small>${p.q} ${esc(p.un)} · mínimo ${p.min} ${p.q<=p.min?' • REPOSIÇÃO':''}</small></div>${btn('Entrada',`premium.move('${id}',1)`)} ${btn('Saída',`premium.move('${id}',-1)`)}</div>`).join(''));
     if(tab==='fidelidade')return panel('MAAF Club • 10 serviços = 1 recompensa',state.clientes.map(c=>{const n=state.ordens.filter(o=>o.clienteId===c.id&&o.pago).length-10*(store.resgates?.[c.id]?.n||0);return `<div class="stock-row"><div><b>${esc(c.nome)}</b><small>${n} / 10 serviços</small><progress max="10" value="${n}"></progress></div>${n>=10?btn('Resgatar',`premium.redeem('${c.id}')`):''}</div>`;}).join(''));
-    return panel('Central MAAF • empresas demonstrativas',Object.entries(companies).map(([id,n])=>`<div class="stock-row"><div><b>${n}</b><small>${id===company?'Empresa ativa':'Base local independente'}</small></div>${btn('Acessar',`premium.company('${id}')`)}</div>`).join('')+btn('Restaurar dados desta empresa','premium.reset()'));
+    return panel('Central MAAF • empresa atual', `<p>${esc(state.config.nomeEmpresa)}</p><p>Multiempresa indisponível até configurar isolamento e permissões no servidor.</p>`);
     }
-    window.premium={company(id){localStorage.setItem('maaf_demo_company',id);localStorage.removeItem('maaf_auto_session');location.reload();},reset(){if(confirm('Apagar alterações locais desta empresa?')){localStorage.removeItem(key());location.reload();}},product(){const nome=prompt('Nome do produto');if(!nome)return;const un=prompt('Unidade','un')||'un';const q=Number(prompt('Quantidade inicial','0'));const min=Number(prompt('Estoque mínimo','5'));if(!Number.isFinite(q)||!Number.isFinite(min)||q<0||min<0)return;store.estoque[uid()]={nome,un,q,min};persist();renderCurrentTab();},move(id,sign){const q=Number(prompt('Quantidade','1'));const p=store.estoque[id];if(!Number.isFinite(q)||q<=0||p.q+q*sign<0)return toast('Quantidade inválida','error');p.q+=q*sign;persist();renderCurrentTab();},redeem(id){store.resgates[id]={n:(store.resgates[id]?.n||0)+1};persist();renderCurrentTab();},async receita(){const descricao=prompt('Descrição da receita');if(!descricao)return;const valor=Number(prompt('Valor em reais'));if(!Number.isFinite(valor)||valor<=0)return;await addDoc(collection(db,'financeiro'),{tipo:'entrada',categoria:'Outras receitas',descricao,valor,data:new Date().toISOString(),formaPagamento:'PIX'});},csv(){const rows=[['Data','Tipo','Categoria','Descrição','Valor'],...state.financeiro.map(f=>[f.data,f.tipo,f.categoria,f.descricao,f.valor])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='maaf-financeiro.csv';a.click();}};
-    try{store=JSON.parse(localStorage.getItem(key()))||seed();}catch(e){store=seed();}persist();
+    window.premium={
+      async product(){if(state.session?.role!=='admin')return;const nome=prompt('Nome do produto');if(!nome)return;const un=prompt('Unidade','un')||'un';const q=Number(prompt('Quantidade inicial','0')),min=Number(prompt('Estoque mínimo','5'));if(!Number.isFinite(q)||!Number.isFinite(min)||q<0||min<0)return;await addDoc(collection(db,'estoque'),{nome,un,q,min});},
+      async move(id,sign){if(state.session?.role!=='admin')return;const q=Number(prompt('Quantidade','1'));if(!Number.isFinite(q)||q<=0)return;await runTransaction(db,async tx=>{const r=doc(db,'estoque',id),p=(await tx.get(r)).data();if(!p||p.q+q*sign<0)throw Error('Saldo insuficiente');tx.update(r,{q:p.q+q*sign});});},
+      async redeem(id){if(state.session?.role!=='admin')return;const n=state.ordens.filter(o=>o.clienteId===id&&o.pago).length;await runTransaction(db,async tx=>{const r=doc(db,'resgates',id),p=(await tx.get(r)).data();const used=p?.n||0;if(n<10*(used+1))throw Error('Saldo insuficiente');tx.set(r,{n:used+1});});},
+      async receita(){if(state.session?.role!=='admin')return;const descricao=prompt('Descrição da receita');if(!descricao)return;const valor=Number(prompt('Valor em reais'));if(!Number.isFinite(valor)||valor<=0)return;await addDoc(collection(db,'financeiro'),{tipo:'entrada',categoria:'Outras receitas',descricao,valor,data:new Date().toISOString(),formaPagamento:'PIX'});},
+      csv(){const rows=[['Data','Tipo','Categoria','Descrição','Valor'],...state.financeiro.map(f=>[f.data,f.tipo,f.categoria,f.descricao,f.valor])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='maaf-financeiro.csv';a.click();}};
+    window.addEventListener("unhandledrejection", e=>{console.error(e.reason);toast("Operação não concluída. Confira a conexão e permissões.","error");});
     initDatabase();
   </script>
 </body>
