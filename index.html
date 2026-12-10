@@ -385,6 +385,7 @@
       session: null, // { role: 'admin'|'lavador'|'cliente', empresaId, id, nome, comissao? }
       currentTab: 'patio',
       patioFilter: 'ativos',
+      dashboardPeriod: 7,
       searchClientes: '',
       financeiroDate: getLocalDateISO(),
       selectedEmpresaId: DEFAULT_EMPRESA_ID,
@@ -814,7 +815,7 @@
 
       const roleLabels = { admin: 'Administrador', lavador: 'Lavador', cliente: 'Área do Cliente' };
       document.getElementById('sidebar-user-role').textContent = `${state.session.nome} • ${roleLabels[state.session.role]}`;
-      state.currentTab = state.session.role === 'cliente' ? 'cliente_home' : 'patio';
+      state.currentTab = { admin: 'dashboard', lavador: 'patio', cliente: 'cliente_home' }[state.session.role] || 'patio';
       renderNavigation();
       renderCurrentTab();
     }
@@ -826,6 +827,7 @@
       const r = state.session?.role;
       if (r === 'admin') {
         return [
+          { id: 'dashboard', label: 'Painel', icon: 'fa-chart-line' },
           { id: 'patio', label: 'Pátio', icon: 'fa-car-side' },
           { id: 'agenda', label: 'Agenda', icon: 'fa-calendar-days' },
           { id: 'clientes', label: 'Clientes', icon: 'fa-users' },
@@ -883,6 +885,12 @@
       const subEl = document.getElementById('header-subtitle');
 
       switch (state.currentTab) {
+        case 'dashboard':
+          if (state.session.role !== 'admin') break;
+          titleEl.textContent = 'Painel administrativo';
+          subEl.textContent = state.empresaAtual.nomeEmpresa;
+          main.innerHTML = renderDashboard();
+          break;
         case 'patio':
           titleEl.textContent = 'Pátio em Tempo Real';
           subEl.textContent = `${state.empresaAtual.nomeEmpresa} • ${state.ordens.filter(o => o.status !== 'entregue').length} no pátio`;
@@ -964,6 +972,136 @@
     // -------------------------------------------------------------------------
     // TELA 1: PÁTIO
     // -------------------------------------------------------------------------
+    function renderDashboard() {
+      const periodo = state.dashboardPeriod;
+      const hoje = new Date();
+      const dias = Array.from({ length: periodo }, (_, i) => {
+        const data = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - periodo + i + 1);
+        return { dia: getLocalDateISO(data), entrada: 0, saida: 0 };
+      });
+      const porData = new Map(dias.map(d => [d.dia, d]));
+      for (const item of state.financeiro) {
+        if (!['entrada', 'saida'].includes(item.tipo) || !item.data) continue;
+        const data = item.dataBaixa || getLocalDateISO(new Date(item.data));
+        const dia = porData.get(data);
+        if (dia) dia[item.tipo] += Number(item.valor) || 0;
+      }
+      const entradas = dias.reduce((total, d) => total + d.entrada, 0);
+      const saidas = dias.reduce((total, d) => total + d.saida, 0);
+      const pico = Math.max(1, ...dias.flatMap(d => [d.entrada, d.saida]));
+      const quantidades = { aguardando: 0, em_servico: 0, pronto: 0 };
+      let entregues = 0;
+      let aReceber = 0;
+      for (const ordem of state.ordens) {
+        if (Object.hasOwn(quantidades, ordem.status)) quantidades[ordem.status]++;
+        if (ordem.status === 'entregue' && ordem.dataConclusao && porData.has(getLocalDateISO(new Date(ordem.dataConclusao)))) entregues++;
+        if (ordem.faturamentoConvenio === 'pendente') aReceber += Number(ordem.valorTotal) || 0;
+      }
+      const aPagar = state.financeiro.filter(f => f.tipo === 'conta_pagar' && f.status === 'aberta')
+        .reduce((total, f) => total + (Number(f.valor) || 0), 0);
+      const noPatio = Object.values(quantidades).reduce((total, qtd) => total + qtd, 0);
+      const indicadores = [
+        ['Saldo de caixa', fmtBRL(entradas - saidas), 'No período', 'fa-wallet', 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200'],
+        ['Veículos no pátio', noPatio, 'Agora', 'fa-car-side', 'bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200'],
+        ['OS entregues', entregues, 'No período', 'fa-circle-check', 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200'],
+        ['Convênios a receber', fmtBRL(aReceber), 'Em aberto', 'fa-file-invoice-dollar', 'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200'],
+        ['Contas a pagar', fmtBRL(aPagar), 'Em aberto', 'fa-file-invoice', 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200']
+      ];
+      const filas = [
+        ['Aguardando', quantidades.aguardando, 'bg-amber-500'],
+        ['Em limpeza', quantidades.em_servico, 'bg-blue-600'],
+        ['Prontos', quantidades.pronto, 'bg-emerald-500']
+      ];
+      const atalhos = [
+        ['Pátio', 'fa-car-side', 'patio'], ['Agenda', 'fa-calendar-days', 'agenda'],
+        ['Caixa', 'fa-wallet', 'financeiro'], ['Orçamentos', 'fa-file-invoice-dollar', 'orcamentos'],
+        ['Estoque', 'fa-boxes-stacked', 'estoque'], ['Vendas', 'fa-basket-shopping', 'comercial'],
+        ['Convênios', 'fa-building', 'convenios'], ['Fornecedores', 'fa-truck-field', 'fornecedores']
+      ];
+      const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5';
+      return `
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#02102E] via-[#0B2453] to-[#0F4C81] p-5 text-white sm:p-7">
+          <div class="relative flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="text-sm font-semibold text-cyan-200">${escapeHtml(state.empresaAtual.nomeEmpresa)}</p>
+              <h2 class="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Visão geral</h2>
+              <p class="mt-2 text-sm text-slate-200">${fmtDateOnlyBR(dias[0].dia)} a ${fmtDateOnlyBR(dias.at(-1).dia)}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-sm font-semibold">Período
+                <select class="ml-1 min-h-11 rounded-xl border border-white/30 bg-[#0B2453] px-2 text-white" onchange="app.setDashboardPeriod(this.value)">
+                  <option value="7" ${periodo === 7 ? 'selected' : ''}>7 dias</option>
+                  <option value="30" ${periodo === 30 ? 'selected' : ''}>30 dias</option>
+                </select>
+              </label>
+              <button type="button" onclick="app.openNovaOsModal()" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cyan-300 px-4 text-sm font-extrabold text-slate-950 hover:bg-cyan-200 focus-visible:ring-2 focus-visible:ring-white">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> Nova OS
+              </button>
+            </div>
+          </div>
+        </section>
+        <section aria-label="Indicadores gerais" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          ${indicadores.map(([label, value, scope, icon, color]) => `
+            <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+              <span class="grid h-9 w-9 place-items-center rounded-xl ${color}"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
+              <p class="mt-3 text-xs font-bold text-slate-600 dark:text-slate-300">${label}</p>
+              <p class="mt-1 break-words text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl">${value}</p>
+              <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${scope}</p>
+            </article>`).join('')}
+        </section>
+        <div class="grid gap-3 lg:grid-cols-3">
+          <section class="${panel} lg:col-span-2">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <h2 class="text-lg font-extrabold">Fluxo de caixa</h2>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
+                <span class="text-blue-700 dark:text-blue-300"><i class="fa-solid fa-circle mr-1" aria-hidden="true"></i>Entradas ${fmtBRL(entradas)}</span>
+                <span class="text-amber-700 dark:text-amber-300"><i class="fa-solid fa-square mr-1" aria-hidden="true"></i>Saídas ${fmtBRL(saidas)}</span>
+              </div>
+            </div>
+            ${entradas || saidas ? `
+              <div aria-hidden="true" class="mt-5 flex h-32 items-end gap-px border-b border-slate-200 dark:border-slate-700 sm:gap-1">
+                ${dias.map(d => `<div class="flex h-full min-w-0 flex-1 items-end justify-center gap-px" title="${fmtDateOnlyBR(d.dia)} · Entradas ${fmtBRL(d.entrada)} · Saídas ${fmtBRL(d.saida)}">
+                  <span class="w-2/5 max-w-7 rounded-t bg-blue-600 dark:bg-blue-400" style="height:${Math.max(0, d.entrada / pico * 100)}%"></span>
+                  <span class="w-2/5 max-w-7 rounded-t bg-amber-500 dark:bg-amber-400" style="height:${Math.max(0, d.saida / pico * 100)}%"></span>
+                </div>`).join('')}
+              </div>
+              <div aria-hidden="true" class="mt-1 flex justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>${fmtDateOnlyBR(dias[0].dia).slice(0, 5)}</span>
+                <span>${fmtDateOnlyBR(dias[Math.floor(periodo / 2)].dia).slice(0, 5)}</span>
+                <span>${fmtDateOnlyBR(dias.at(-1).dia).slice(0, 5)}</span>
+              </div>
+              <details class="mt-3 text-xs">
+                <summary class="cursor-pointer font-bold text-blue-700 dark:text-blue-300">Valores por dia</summary>
+                <table class="mt-2 w-full tabular-nums">
+                  <thead><tr class="text-left"><th scope="col">Data</th><th scope="col" class="text-right">Entradas</th><th scope="col" class="text-right">Saídas</th></tr></thead>
+                  <tbody>${dias.map(d => `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-1">${fmtDateOnlyBR(d.dia)}</td><td class="text-right">${fmtBRL(d.entrada)}</td><td class="text-right">${fmtBRL(d.saida)}</td></tr>`).join('')}</tbody>
+                </table>
+              </details>` : '<p class="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">Sem movimentações no período.</p>'}
+          </section>
+          <section class="${panel}">
+            <h2 class="text-lg font-extrabold">Situação do pátio</h2>
+            <ul class="mt-4 space-y-4">
+              ${filas.map(([label, qtd, cor]) => `<li>
+                <div class="flex justify-between gap-2 text-sm font-semibold"><span>${label}</span><span>${qtd}</span></div>
+                <div aria-hidden="true" class="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div class="h-full rounded-full ${cor}" style="width:${noPatio ? qtd / noPatio * 100 : 0}%"></div>
+                </div>
+              </li>`).join('')}
+            </ul>
+          </section>
+        </div>
+        <section aria-label="Atalhos" class="${panel}">
+          <h2 class="text-lg font-extrabold">Acesso rápido</h2>
+          <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            ${atalhos.map(([label, icon, tab]) => `
+              <button type="button" onclick="app.switchTab('${tab}')" class="flex min-h-14 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-xs font-bold hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:text-sm">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-blue-100 text-base text-blue-800 dark:bg-blue-950 dark:text-blue-200"><i class="fa-solid ${icon}" aria-hidden="true"></i></span>
+                <span class="break-words">${label}</span>
+              </button>`).join('')}
+          </div>
+        </section>`;
+    }
+
     const statusOrcamento = { aberto: 'Em aberto', aprovado: 'Aprovado', recusado: 'Recusado', convertido: 'Convertido em OS' };
     const orcamentos = { items: [], loading: false, error: false, request: 0 };
 
@@ -3573,6 +3711,12 @@
 
       setPatioFilter(f) {
         state.patioFilter = f;
+        renderCurrentTab();
+      },
+
+      setDashboardPeriod(value) {
+        if (state.session?.role !== 'admin') return;
+        state.dashboardPeriod = Number(value) === 30 ? 30 : 7;
         renderCurrentTab();
       },
 
